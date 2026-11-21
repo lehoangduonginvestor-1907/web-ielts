@@ -55,6 +55,8 @@ import { fmtClock, fmtDuration } from '@/lib/dates';
 import GeminiContextPanel from '../GeminiContextPanel';
 import GeminiGradeGuide from '../GeminiGradeGuide';
 import { MascotLoading, SealMascot } from '../Mascots';
+import { AttemptHistoryButton, AttemptHistoryList } from '../AttemptHistory';
+import { speakingHistory } from '@/lib/history';
 
 type Phase = 'intro' | 'live' | 'review';
 type UiStage = 'part1' | 'part2_prep' | 'part2_speak' | 'part3' | 'finished';
@@ -171,6 +173,15 @@ export default function SpeakingRoom({ topic, attemptId }: { topic: SpeakingTopi
   const [liveCandidateText, setLiveCandidateText] = useState('');
   const [textInput, setTextInput] = useState('');
   const [activeAttemptId, setActiveAttemptId] = useState<string | null>(attemptId ?? null);
+  // Mở một buổi nói cũ khác từ danh sách lịch sử (cùng trang, chỉ đổi ?attempt=)
+  const [seenAttempt, setSeenAttempt] = useState(attemptId);
+  if (attemptId !== seenAttempt) {
+    setSeenAttempt(attemptId);
+    if (attemptId) {
+      setActiveAttemptId(attemptId);
+      setPhase('review');
+    }
+  }
   const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
   const [recordingExt, setRecordingExt] = useState('webm');
   const [recordingMissing, setRecordingMissing] = useState(false); // bản ghi không có trong trình duyệt này
@@ -237,6 +248,7 @@ export default function SpeakingRoom({ topic, attemptId }: { topic: SpeakingTopi
     const id = activeAttemptId ?? attemptId;
     return id ? store.speakingAttempts?.find(a => a.id === id) : undefined;
   }, [store, activeAttemptId, attemptId]);
+  const history = useMemo(() => (store ? speakingHistory(store, topic.id) : []), [store, topic.id]);
 
   // Load recording audio when reviewing
   useEffect(() => {
@@ -827,6 +839,13 @@ Examiner Conduct Rules (follow strictly — this is an exam, not a lesson):
                 Headphones recommended. The full session is recorded so you can have it graded by Gemini in Chrome afterwards — typed answers are for practice only and are not graded.
               </span>
             </div>
+
+            {history.length > 0 && (
+              <div className="mt-6 border-t border-line pt-5">
+                <p className="eyebrow mb-2">Your past sessions on this topic ({history.length})</p>
+                <AttemptHistoryList items={history} />
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -1069,6 +1088,7 @@ Examiner Conduct Rules (follow strictly — this is an exam, not a lesson):
             <code className="rounded bg-sunk px-1 py-0.5">{attempt.id}</code>
           </div>
         </div>
+        <AttemptHistoryButton items={history} currentId={attempt.id} />
         <Link href={`/speaking/${topic.id}`} className="btn-ghost" onClick={() => setPhase('intro')}>
           Practice topic again
         </Link>

@@ -32,7 +32,7 @@ export default function Library({ index }: { index: TestIndexEntry[] }) {
   const draft = store
     ? Object.entries(store.drafts)
         .map(([key, d]) => ({ parts: key.split(':'), d }))
-        .filter(x => x.parts.length === 3 && x.parts[1] === skill && Object.keys(x.d.answers).length > 0)
+        .filter(x => x.parts.length === 3 && x.parts[1] === skill && (Object.keys(x.d.answers).length > 0 || x.d.seconds >= 30))
         .sort((a, b) => b.d.startedAt - a.d.startedAt)[0]
     : undefined;
   const draftTest = draft && index.find(t => t.id === draft.parts[0]);

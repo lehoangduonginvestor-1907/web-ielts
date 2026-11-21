@@ -132,6 +132,7 @@ export interface Attempt {
   blank?: number[]; // các câu bỏ trống lúc nộp
   incomplete?: boolean; // trả lời chưa tới một nửa số câu: lưu để xem lại nhưng không tính là đã làm
   resumed?: boolean; // làm tiếp từ bản nháp (bị gián đoạn): vẫn chữa bài, nhưng không tính vào band
+  untimed?: boolean; // thi thử không giới hạn giờ: vẫn chữa bài, nhưng không tính vào band
 }
 
 export interface Draft {
@@ -141,6 +142,8 @@ export interface Draft {
   startedAt: number;
   mode?: 'practice' | 'exam';
   unitIdx?: number; // phần đang làm khi bị gián đoạn
+  untimed?: boolean; // thi thử không giới hạn giờ
+  audioAt?: number; // phần nghe: giây audio đang nghe tới khi rời bài
 }
 
 export interface Srs {
@@ -287,6 +290,7 @@ export interface WritingAttempt {
   feedback?: WritingFeedback;
   addedVocab?: boolean;
   addedMistakes?: boolean;
+  untimed?: boolean; // thi thử nhưng tắt giới hạn giờ
 }
 
 export interface WritingDraft {
@@ -296,6 +300,7 @@ export interface WritingDraft {
   stepTexts: string[];
   seconds: number;
   startedAt: number;
+  untimed?: boolean;
 }
 
 export type SpeakingPartNum = 1 | 2 | 3;

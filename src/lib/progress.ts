@@ -38,9 +38,9 @@ function firstTimeOnTest(s: Store, a: Attempt): boolean {
   return !s.attempts.some(x => x !== a && x.testId === a.testId && x.skill === a.skill && x.finishedAt < a.finishedAt);
 }
 
-/** Bài tính vào band: thi thử cả 40 câu (audio không tua được, có giới hạn giờ) trên đề chưa gặp. */
+/** Bài tính vào band: thi thử cả 40 câu (audio không tua được, có giới hạn giờ, không tắt giờ) trên đề chưa gặp. */
 export function countsForBand(s: Store, a: Attempt): boolean {
-  return a.mode === 'exam' && a.total === 40 && !a.focus?.length && !a.incomplete && !a.resumed && firstTimeOnTest(s, a);
+  return a.mode === 'exam' && a.total === 40 && !a.focus?.length && !a.incomplete && !a.resumed && !a.untimed && firstTimeOnTest(s, a);
 }
 
 export function bandEstimate(s: Store, skill: Skill) {

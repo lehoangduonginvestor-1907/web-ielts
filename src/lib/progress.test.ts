@@ -32,8 +32,9 @@ describe('countsForBand / bandEstimate', () => {
     const again = exam('c17t1', 38, T0 + DAY);
     const practice = exam('c17t2', 35, T0 + 2 * DAY, { mode: 'practice' });
     const resumed = exam('c17t3', 35, T0 + 3 * DAY, { resumed: true });
-    const s = emptyStore({ attempts: [first, again, practice, resumed] });
-    expect([first, again, practice, resumed].map(a => countsForBand(s, a))).toEqual([true, false, false, false]);
+    const untimed = exam('c17t4', 39, T0 + 4 * DAY, { untimed: true });
+    const s = emptyStore({ attempts: [first, again, practice, resumed, untimed] });
+    expect([first, again, practice, resumed, untimed].map(a => countsForBand(s, a))).toEqual([true, false, false, false, false]);
     expect(bandEstimate(s, 'reading')).toEqual({ latest: 7, avg: 7, count: 1 });
   });
 

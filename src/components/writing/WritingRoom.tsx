@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -36,6 +36,8 @@ import {
 import GeminiContextPanel from '../GeminiContextPanel';
 import GeminiGradeGuide from '../GeminiGradeGuide';
 import { MascotLoading, SealMascot } from '../Mascots';
+import { AttemptHistoryButton, AttemptHistoryList } from '../AttemptHistory';
+import { writingHistory } from '@/lib/history';
 
 type Phase = 'intro' | 'writing' | 'review';
 
@@ -59,6 +61,7 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
 
   const [phase, setPhase] = useState<Phase>(attemptId ? 'review' : 'intro');
   const [pickedMode, setMode] = useState<WritingMode | null>(null);
+  const [untimed, setUntimed] = useState(false); // thi thử nhưng tắt đồng hồ đếm ngược
   const wTier = store ? writingTierOf(store) : 0;
   const mode: WritingMode = pickedMode ?? (wTier >= 2 ? 'exam' : wTier === 1 ? 'full' : 'step');
   const [text, setText] = useState('');
@@ -68,6 +71,17 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
   const [activeAttemptId, setActiveAttemptId] = useState<string | null>(attemptId ?? null);
   const [selectedFix, setSelectedFix] = useState<number | null>(null);
   const [reviewTab, setReviewTab] = useState<'fixes' | 'paragraphs' | 'sample'>('fixes');
+  // Mở một bài cũ khác từ danh sách lịch sử (cùng trang, chỉ đổi ?attempt=)
+  const [seenAttempt, setSeenAttempt] = useState(attemptId);
+  if (attemptId !== seenAttempt) {
+    setSeenAttempt(attemptId);
+    if (attemptId) {
+      setActiveAttemptId(attemptId);
+      setPhase('review');
+      setSelectedFix(null);
+    }
+  }
+  const history = useMemo(() => (store ? writingHistory(store, prompt.id) : []), [store, prompt.id]);
   const [zoomChart, setZoomChart] = useState(false);
   const [showSupport, setShowSupport] = useState(true);
   const [vocabToast, setVocabToast] = useState<string | null>(null);
@@ -104,10 +118,18 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
 
   const draft = store?.writingDrafts?.[prompt.id];
   const hasDraft = !!draft && (draft.text.trim().length > 0 || draft.stepTexts.some(x => x.trim().length > 0));
+  // Có bản nháp: chọn sẵn đúng chế độ đã viết dở (một lần, khi dữ liệu vừa tải xong)
+  const [draftSynced, setDraftSynced] = useState(false);
+  if (!draftSynced && phase === 'intro' && hasDraft && draft) {
+    setDraftSynced(true);
+    setMode(draft.mode);
+    setUntimed(!!draft.untimed);
+  }
 
   const combinedText = mode === 'step' ? stepTexts.map(s => s.trim()).filter(Boolean).join('\n\n') : text;
   const wc = countWords(combinedText);
-  const limit = mode === 'exam' ? prompt.recommendedMinutes * 60 : null;
+  const examUntimed = mode === 'exam' && untimed;
+  const limit = mode === 'exam' && !untimed ? prompt.recommendedMinutes * 60 : null;
   const remaining = limit !== null ? Math.max(0, limit - seconds) : null;
 
   // Timer while writing
@@ -131,14 +153,30 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
-  // Auto-save draft
+  // Auto-save draft: sau 0,6 giây ngừng gõ, và ngay khi rời trang / chuyển tab / thoát ra
+  const latestDraft = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (phase !== 'writing') return;
-    const t = setTimeout(() => {
-      saveWritingDraft({ promptId: prompt.id, mode, text, stepTexts, seconds, startedAt });
-    }, 600);
+    if (phase !== 'writing') {
+      latestDraft.current = null;
+      return;
+    }
+    const write = () =>
+      saveWritingDraft({ promptId: prompt.id, mode, text, stepTexts, seconds, startedAt, ...(examUntimed ? { untimed: true } : {}) });
+    latestDraft.current = write;
+    const t = setTimeout(write, 600);
     return () => clearTimeout(t);
-  }, [phase, prompt.id, mode, text, stepTexts, seconds, startedAt]);
+  }, [phase, prompt.id, mode, text, stepTexts, seconds, startedAt, examUntimed]);
+  useEffect(() => {
+    const saveNow = () => latestDraft.current?.();
+    const onVis = () => document.visibilityState === 'hidden' && saveNow();
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('pagehide', saveNow);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('pagehide', saveNow);
+      saveNow();
+    };
+  }, []);
 
   const start = (resume: boolean) => {
     if (resume && draft) {
@@ -147,6 +185,7 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
       setStepTexts(draft.stepTexts.length === prompt.scaffold.length ? draft.stepTexts : prompt.scaffold.map(() => ''));
       setSeconds(draft.seconds);
       setStartedAt(draft.startedAt);
+      setUntimed(!!draft.untimed);
     } else {
       setText('');
       setStepTexts(prompt.scaffold.map(() => ''));
@@ -186,12 +225,13 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
       seconds,
       text: essayText,
       wordCount: countWords(essayText),
+      ...(examUntimed ? { untimed: true } : {}),
     };
     recordWritingAttempt(attempt);
     setActiveAttemptId(id);
     setPhase('review');
     router.replace(`/writing/${prompt.id}?attempt=${id}`, { scroll: false });
-  }, [combinedText, prompt.id, prompt.task, mode, startedAt, seconds, router]);
+  }, [combinedText, prompt.id, prompt.task, mode, startedAt, seconds, examUntimed, router]);
 
   // Auto-submit when time runs out in Timed Mock Exam mode
   useEffect(() => {
@@ -247,7 +287,33 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
               ))}
             </div>
 
-            <div className="mt-6 flex flex-wrap gap-2">
+            {mode === 'exam' && (
+              <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-line-strong bg-surface p-3.5 hover:bg-sunk">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 shrink-0 accent-[var(--color-ink)]"
+                  checked={untimed}
+                  onChange={e => setUntimed(e.target.checked)}
+                />
+                <span>
+                  <span className="block text-sm font-semibold">No time limit</span>
+                  <span className="mt-0.5 block text-xs leading-snug text-muted">
+                    Keep exam conditions (no hints or vocabulary) but let the clock count up instead of down. Nothing is submitted
+                    automatically — submit when you’re done.
+                  </span>
+                </span>
+              </label>
+            )}
+
+            {hasDraft && draft && (
+              <p className="mt-6 rounded-xl border border-ember/30 bg-ember-soft/60 px-4 py-3 text-[13px] text-ink-2">
+                <span className="font-semibold text-ink">Saved draft</span> ·{' '}
+                {countWords(draft.mode === 'step' ? draft.stepTexts.join(' ') : draft.text)} words · {fmtClock(draft.seconds)} spent ·{' '}
+                {draft.mode === 'step' ? 'Guided Paragraphs' : draft.mode === 'exam' ? (draft.untimed ? 'Mock Exam, no time limit' : 'Timed Mock Exam') : 'Full Essay'}
+              </p>
+            )}
+
+            <div className={`${hasDraft ? 'mt-3' : 'mt-6'} flex flex-wrap gap-2`}>
               {hasDraft && (
                 <button className="btn-primary" onClick={() => start(true)}>
                   Resume draft
@@ -257,6 +323,13 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
                 {hasDraft ? 'Start fresh' : 'Start writing'}
               </button>
             </div>
+
+            {history.length > 0 && (
+              <div className="mt-6 border-t border-line pt-5">
+                <p className="eyebrow mb-2">Your past essays on this prompt ({history.length})</p>
+                <AttemptHistoryList items={history} />
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -325,7 +398,7 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
           <div className="truncate text-sm font-semibold">{prompt.title}</div>
           <div className="text-xs text-muted">
             {prompt.task === 'task1' ? 'Task 1' : 'Task 2'} · {prompt.categoryLabel} ·{' '}
-            {phase === 'review' ? 'Review & Band Score' : mode === 'step' ? 'Guided Paragraphs' : mode === 'exam' ? 'Timed Mock Exam' : 'Practice'}
+            {phase === 'review' ? 'Review & Band Score' : mode === 'step' ? 'Guided Paragraphs' : mode === 'exam' ? (untimed ? 'Mock Exam · no time limit' : 'Timed Mock Exam') : 'Practice'}
           </div>
         </div>
         {phase === 'writing' ? (
@@ -350,9 +423,12 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
             </button>
           </div>
         ) : (
-          <Link href={`/writing/${prompt.id}`} className="btn-ghost whitespace-nowrap" onClick={() => setPhase('intro')}>
-            Write new essay
-          </Link>
+          <div className="flex items-center gap-1">
+            <AttemptHistoryButton items={history} currentId={activeAttemptId ?? attemptId} />
+            <Link href={`/writing/${prompt.id}`} className="btn-ghost whitespace-nowrap" onClick={() => setPhase('intro')}>
+              Write new essay
+            </Link>
+          </div>
         )}
       </header>
 

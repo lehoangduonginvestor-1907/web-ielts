@@ -20,6 +20,8 @@ import Transcript from './Transcript';
 import Dictation, { type DictationItem } from './Dictation';
 import { hasTiming, startBefore, textRange } from '@/lib/timing';
 import ReviewSummary from './ReviewSummary';
+import { AttemptHistoryButton, AttemptHistoryList } from '../AttemptHistory';
+import { testHistory, type HistoryItem } from '@/lib/history';
 
 export interface RoomProps {
   testId: string;
@@ -84,7 +86,10 @@ export default function TestRoom(props: RoomProps) {
   }, [store, allGroups, focus, skill]);
 
   const [phase, setPhase] = useState<Phase>(props.attemptId ? 'review' : 'intro');
+  // Mọi lần làm đề này (các phần đang mở), mới nhất trước
+  const history = useMemo(() => (store ? testHistory(store, testId, skill, units.map(u => u.n)) : []), [store, testId, skill, units]);
   const [mode, setMode] = useState<'practice' | 'exam'>(focus?.length ? 'practice' : props.initialMode);
+  const [untimed, setUntimed] = useState(false); // thi thử nhưng tắt giới hạn giờ (không tự nộp)
   const [answers, setAnswers] = useState<Answers>({});
   const [flagged, setFlagged] = useState<number[]>([]);
   const [seconds, setSeconds] = useState(0);
@@ -93,13 +98,23 @@ export default function TestRoom(props: RoomProps) {
   const [resumed, setResumed] = useState(false); // làm tiếp từ bản nháp
   const [current, setCurrent] = useState<number | null>(null);
   const [evidence, setEvidence] = useState<string | null>(null);
+  // Mở một lần làm khác từ danh sách lịch sử (cùng trang, chỉ đổi ?attempt=): chuyển sang xem lần đó
+  const [seenAttempt, setSeenAttempt] = useState(props.attemptId);
+  if (props.attemptId !== seenAttempt) {
+    setSeenAttempt(props.attemptId);
+    if (props.attemptId) {
+      setPhase('review');
+      setEvidence(null);
+      setOnlyWrong(false);
+    }
+  }
   const [mobilePane, setMobilePane] = useState<'text' | 'questions'>('questions');
   const [fontPref, setFontPref] = usePref<string>(FS_KEY, '17');
   const fontSize = Math.min(22, Math.max(14, Number(fontPref) || 17));
   const [confirm, setConfirm] = useState<null | 'submit' | 'exit'>(null);
   const [audioDone, setAudioDone] = useState<number | null>(null); // thi thử nghe: mốc bắt đầu 2 phút kiểm tra
   const audioRef = useRef<AudioHandle>(null);
-  const seekOnStart = useRef<number | null>(null);
+  const seekOnStart = useRef<{ t: number; play: boolean } | null>(null);
   const [dictating, setDictating] = useState(false);
   // Làm lại câu sai / luyện theo dạng phần nghe: tua sẵn tới ngay trước đoạn của các câu cần làm
   const startAt = useMemo(() => {
@@ -113,9 +128,37 @@ export default function TestRoom(props: RoomProps) {
   const changeFont = (d: number) => setFontPref(String(Math.min(22, Math.max(14, fontSize + d))));
 
   const draft = store?.drafts[dKey];
+  const hasDraft = !!draft && (Object.keys(draft.answers).length > 0 || draft.seconds >= 30);
+  const examUntimed = mode === 'exam' && untimed;
+  // Có bản nháp: màn mở đầu chọn sẵn đúng chế độ đã làm dở (một lần, khi dữ liệu vừa tải xong)
+  const [draftSynced, setDraftSynced] = useState(false);
+  if (!draftSynced && phase === 'intro' && hasDraft && draft) {
+    setDraftSynced(true);
+    if (!focus?.length && draft.mode) setMode(draft.mode);
+    setUntimed(!!draft.untimed);
+  }
+
+  // Phần nghe: nhớ đang nghe tới giây nào để lần sau mở lại tua đúng chỗ
+  const [audioPos, setAudioPos] = useState({ u: 0, t: 0 }); // u = phần (unitIdx) mà mốc t thuộc về
+  const audioAt = audioPos.u === unitIdx ? audioPos.t : 0;
+  useEffect(() => {
+    if (phase !== 'doing' || isReading) return;
+    let off: (() => void) | undefined;
+    const u = unitIdx;
+    const t = setTimeout(() => {
+      off = audioRef.current?.onTime(s => {
+        const sec = Math.floor(s);
+        setAudioPos(prev => (prev.u === u && prev.t === sec ? prev : { u, t: sec }));
+      });
+    }, 0);
+    return () => {
+      clearTimeout(t);
+      off?.();
+    };
+  }, [phase, isReading, unitIdx]);
 
   // ---------- Đồng hồ ----------
-  const limit = mode === 'exam' && isReading ? units.length * 20 * 60 : null;
+  const limit = mode === 'exam' && isReading && !untimed ? units.length * 20 * 60 : null;
   // Thi thử: đồng hồ chạy theo giờ thực, kể cả khi chuyển tab hay máy ngủ (như trong phòng thi).
   // Luyện tập: chỉ đếm lúc đang mở trang. Thời gian học trong ngày luôn chỉ đếm lúc đang mở trang.
   const clock = useRef<{ at: number; from: number } | null>(null);
@@ -123,7 +166,7 @@ export default function TestRoom(props: RoomProps) {
     if (phase !== 'doing') return;
     clock.current = null;
     const id = setInterval(() => {
-      if (mode === 'exam') {
+      if (mode === 'exam' && !untimed) {
         setSeconds(s => {
           clock.current ??= { at: Date.now() - 1000, from: s };
           return clock.current.from + Math.floor((Date.now() - clock.current.at) / 1000);
@@ -139,7 +182,7 @@ export default function TestRoom(props: RoomProps) {
       }
     }, 1000);
     return () => clearInterval(id);
-  }, [phase, mode]);
+  }, [phase, mode, untimed]);
 
   // Ghi nốt thời gian khi rời trang
   useEffect(() => {
@@ -156,19 +199,46 @@ export default function TestRoom(props: RoomProps) {
     };
   }, []);
 
-  // Lưu nháp
+  // Lưu nháp: mọi thay đổi (câu trả lời, cờ, phần đang làm, đồng hồ, vị trí audio) được ghi sau 0,4 giây,
+  // và ghi ngay khi rời trang/chuyển tab để tắt máy giữa chừng cũng không mất gì.
+  const latestDraft = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (phase !== 'doing') return;
-    const t = setTimeout(() => {
+    if (phase !== 'doing') {
+      latestDraft.current = null;
+      return;
+    }
+    const write = () =>
       update(s => {
-        s.drafts[dKey] = { answers, seconds, flagged, startedAt, mode, unitIdx };
+        s.drafts[dKey] = {
+          answers,
+          seconds,
+          flagged,
+          startedAt,
+          mode,
+          unitIdx,
+          ...(examUntimed ? { untimed: true } : {}),
+          ...(!isReading && audioAt > 0 ? { audioAt } : {}),
+        };
       });
-    }, 400);
+    latestDraft.current = write;
+    const t = setTimeout(write, 400);
     return () => clearTimeout(t);
-  }, [answers, flagged, seconds, phase, dKey, startedAt, mode, unitIdx]);
+  }, [answers, flagged, seconds, phase, dKey, startedAt, mode, unitIdx, examUntimed, isReading, audioAt]);
+  useEffect(() => {
+    const saveNow = () => latestDraft.current?.();
+    const onVis = () => document.visibilityState === 'hidden' && saveNow();
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('pagehide', saveNow);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('pagehide', saveNow);
+      saveNow(); // rời bài bằng nút Thoát / chuyển trang trong app
+    };
+  }, []);
 
   const submit = useCallback(() => {
     setConfirm(null);
+    latestDraft.current = null; // đã nộp: không ghi lại bản nháp khi rời trang
     if (unloggedSeconds.current > 0) {
       logSeconds(unloggedSeconds.current);
       unloggedSeconds.current = 0;
@@ -191,6 +261,7 @@ export default function TestRoom(props: RoomProps) {
       blank,
       incomplete: qNums.length - blank.length < qNums.length / 2,
       ...(resumed ? { resumed: true } : {}),
+      ...(examUntimed ? { untimed: true } : {}),
     };
     const prevTier = index ? tierOf(getStore(), skill, index) : null;
     recordAttempt(attempt);
@@ -216,10 +287,10 @@ export default function TestRoom(props: RoomProps) {
     const url = new URL(window.location.href);
     url.searchParams.set('attempt', attempt.id);
     router.replace(url.pathname + url.search, { scroll: false });
-  }, [allGroups, qNums, answers, focus, drill, testId, skill, unitNums, mode, startedAt, seconds, resumed, index, router]);
+  }, [allGroups, qNums, answers, focus, drill, testId, skill, unitNums, mode, startedAt, seconds, resumed, examUntimed, index, router]);
 
-  // Hết giờ (thi thử Reading) hoặc hết 2 phút kiểm tra (thi thử Listening)
-  const remaining = limit !== null ? limit - seconds : audioDone !== null ? 120 - (seconds - audioDone) : null;
+  // Hết giờ (thi thử Reading) hoặc hết 2 phút kiểm tra (thi thử Listening). Tắt giờ thì không bao giờ tự nộp.
+  const remaining = limit !== null ? limit - seconds : audioDone !== null && !untimed ? 120 - (seconds - audioDone) : null;
   useEffect(() => {
     if (phase !== 'doing' || remaining === null || remaining > 0) return;
     const t = setTimeout(submit, 0);
@@ -227,15 +298,19 @@ export default function TestRoom(props: RoomProps) {
   }, [remaining, phase, submit]);
 
   const start = (resume: boolean) => {
+    const m = focus?.length ? 'practice' : resume && draft?.mode ? draft.mode : mode;
     if (resume && draft) {
-      // Làm tiếp sau khi bị gián đoạn: quay về đúng phần đang làm. Bài này vẫn được chữa như thường
-      // nhưng không tính vào band (audio phát lại từ đầu phần, có thời gian nghỉ giữa chừng).
+      // Làm tiếp sau khi bị gián đoạn: quay về đúng phần, đúng chế độ và (phần nghe) đúng chỗ đang nghe.
+      // Bài này vẫn được chữa như thường nhưng không tính vào band (có thời gian nghỉ giữa chừng).
       setAnswers(draft.answers);
       setSeconds(draft.seconds);
       setFlagged(draft.flagged);
       setStartedAt(draft.startedAt);
       setUnitIdx(Math.min(draft.unitIdx ?? 0, units.length - 1));
       setResumed(true);
+      setMode(m);
+      setUntimed(!!draft.untimed);
+      setAudioPos({ u: Math.min(draft.unitIdx ?? 0, units.length - 1), t: draft.audioAt ?? 0 });
     } else {
       setAnswers({});
       setSeconds(0);
@@ -243,17 +318,25 @@ export default function TestRoom(props: RoomProps) {
       setStartedAt(Date.now());
       setUnitIdx(0);
       setResumed(false);
+      setAudioPos({ u: 0, t: 0 });
     }
+    setAudioDone(null);
     setPhase('doing');
-    if (!isReading && mode === 'exam') pendingPlay.current = true;
-    if (startAt) seekOnStart.current = startAt;
+    const savedAt = resume && !isReading ? (draft?.audioAt ?? 0) : 0;
+    if (savedAt > 0) {
+      // lùi 3 giây cho khỏi hụt câu đang nghe dở; thi thử thì phát tiếp luôn
+      seekOnStart.current = { t: Math.max(0, savedAt - 3), play: m === 'exam' };
+    } else {
+      if (!isReading && m === 'exam') pendingPlay.current = true;
+      if (startAt) seekOnStart.current = { t: startAt, play: false };
+    }
   };
 
   useEffect(() => {
     if (phase !== 'doing' || seekOnStart.current === null) return;
-    const t = seekOnStart.current;
+    const { t, play } = seekOnStart.current;
     seekOnStart.current = null;
-    setTimeout(() => audioRef.current?.seek(t), 200);
+    setTimeout(() => audioRef.current?.seek(t, play), 200);
   }, [phase]);
 
   // Thi thử nghe: tự phát khi vào bài
@@ -333,8 +416,22 @@ export default function TestRoom(props: RoomProps) {
         home={home}
         hints={hints}
         startAt={startAt}
-        hasDraft={!!draft && Object.keys(draft.answers).length > 0}
+        untimed={untimed}
+        setUntimed={setUntimed}
+        draft={
+          hasDraft && draft
+            ? {
+                answered: qNums.filter(n => isAnswered(allGroups, draft.answers, n)).length,
+                seconds: draft.seconds,
+                mode: focus?.length ? 'practice' : (draft.mode ?? 'practice'),
+                untimed: !!draft.untimed,
+                unit: units.length > 1 ? unitLabel(units[Math.min(draft.unitIdx ?? 0, units.length - 1)]) : undefined,
+                audioAt: !isReading ? draft.audioAt : undefined,
+              }
+            : null
+        }
         onStart={start}
+        history={history}
       />
     );
   }
@@ -419,7 +516,7 @@ export default function TestRoom(props: RoomProps) {
           <div className="flex items-center gap-1.5 overflow-hidden text-xs whitespace-nowrap text-muted">
             {isReading ? <BookOpen size={12} /> : <Headphones size={12} />}
             {isReading ? 'Reading' : 'Listening'}
-            {drill ? ' · type drill' : focus?.length ? ' · mistake retry' : mode === 'exam' ? ' · exam mode' : ' · practice mode'}
+            {drill ? ' · type drill' : focus?.length ? ' · mistake retry' : mode === 'exam' ? (untimed ? ' · exam · no time limit' : ' · exam mode') : ' · practice mode'}
           </div>
         </div>
 
@@ -462,6 +559,7 @@ export default function TestRoom(props: RoomProps) {
               {remaining !== null ? fmtClock(remaining) : fmtClock(seconds)}
             </div>
           )}
+          {phase === 'review' && <AttemptHistoryButton items={history} currentId={reviewAttempt?.id} />}
           {phase === 'doing' ? (
             <button className="btn-primary whitespace-nowrap" onClick={() => (unanswered ? setConfirm('submit') : submit())}>
               Submit
@@ -541,7 +639,9 @@ export default function TestRoom(props: RoomProps) {
               />
               {isListeningExam && audioDone !== null && (
                 <p className="mt-2 rounded-md bg-ember-soft px-3 py-1.5 text-center text-[13px] font-medium text-ember">
-                  Audio finished. You have 2 minutes left to check your answers.
+                  {untimed
+                    ? 'Audio finished. Take as long as you need to check your answers, then submit.'
+                    : 'Audio finished. You have 2 minutes left to check your answers.'}
                 </p>
               )}
               </div>
@@ -697,10 +797,14 @@ function Intro(p: {
   home: string;
   hints: LessonDef[];
   startAt?: number; // phần nghe: audio sẽ được tua sẵn tới đây
-  hasDraft: boolean;
+  untimed: boolean;
+  setUntimed: (v: boolean) => void;
+  draft: { answered: number; seconds: number; mode: 'practice' | 'exam'; untimed: boolean; unit?: string; audioAt?: number } | null;
   onStart: (resume: boolean) => void;
+  history: HistoryItem[];
 }) {
   const reading = p.skill === 'reading';
+  const hasDraft = !!p.draft;
   const examTime = reading ? `${p.units.length * 20} min, auto-submits when time is up` : 'Audio plays once — no pausing or rewinding';
   const modes = [
     {
@@ -784,18 +888,56 @@ function Intro(p: {
             </div>
           )}
 
-          <div className="mt-6 flex flex-wrap gap-2">
-            {p.hasDraft && (
+          {p.mode === 'exam' && !p.focus?.length && (
+            <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-line-strong bg-surface p-3.5 hover:bg-sunk">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 shrink-0 accent-[var(--color-ink)]"
+                checked={p.untimed}
+                onChange={e => p.setUntimed(e.target.checked)}
+              />
+              <span>
+                <span className="block text-sm font-semibold">No time limit</span>
+                <span className="mt-0.5 block text-[13px] leading-snug text-muted">
+                  {reading
+                    ? 'Exam conditions, but the clock counts up and never auto-submits. Submit whenever you’re ready.'
+                    : 'Audio still plays once, but there’s no 2-minute cutoff after it ends. Submit whenever you’re ready.'}{' '}
+                  Untimed attempts are graded as usual but don’t count toward your estimated band.
+                </span>
+              </span>
+            </label>
+          )}
+
+          {p.draft && (
+            <div className="mt-6 rounded-xl border border-ember/30 bg-ember-soft/60 px-4 py-3 text-sm">
+              <p className="font-semibold text-ink">Saved progress</p>
+              <p className="mt-0.5 text-[13px] text-ink-2">
+                {p.draft.answered}/{p.count} answered · {fmtClock(p.draft.seconds)} spent
+                {p.draft.unit ? ` · at ${p.draft.unit}` : ''}
+                {p.draft.audioAt ? ` · audio at ${fmtClock(p.draft.audioAt)}` : ''}
+                {!p.focus?.length ? ` · ${p.draft.mode === 'exam' ? (p.draft.untimed ? 'exam, no time limit' : 'exam') : 'practice'}` : ''}
+              </p>
+            </div>
+          )}
+
+          <div className={`${p.draft ? 'mt-3' : 'mt-6'} flex flex-wrap gap-2`}>
+            {hasDraft && (
               <button className="btn-primary" onClick={() => p.onStart(true)}>
                 Resume draft
               </button>
             )}
-            <button className={p.hasDraft ? 'btn-ghost' : 'btn-primary'} onClick={() => p.onStart(false)}>
-              {p.hasDraft ? 'Start over' : 'Start'}
+            <button className={hasDraft ? 'btn-ghost' : 'btn-primary'} onClick={() => p.onStart(false)}>
+              {hasDraft ? 'Start over' : 'Start'}
             </button>
           </div>
-          {p.hasDraft && p.mode === 'exam' && !p.focus?.length && (
+          {p.draft?.mode === 'exam' && !p.focus?.length && (
             <p className="mt-3 text-xs text-muted">Resumed exam attempts are still graded as usual, but won’t count toward your estimated band.</p>
+          )}
+          {p.history.length > 0 && (
+            <div className="mt-6 border-t border-line pt-5">
+              <p className="eyebrow mb-2">Your past attempts ({p.history.length})</p>
+              <AttemptHistoryList items={p.history} />
+            </div>
           )}
           {!reading && (
             <p className="mt-4 text-xs text-muted">Use headphones. In practice mode: Space to play/pause, ← → to skip 5 seconds.</p>

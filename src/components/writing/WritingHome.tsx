@@ -21,6 +21,7 @@ export default function WritingHome() {
   const [taskPref, choose] = usePref<WritingTaskType>(TASK_KEY, 'task2');
   const task: WritingTaskType = taskPref === 'task1' ? 'task1' : 'task2';
   const [cat, setCat] = useState<string>('all');
+  const [showAll, setShowAll] = useState(false);
 
   if (!store) return <MascotLoading character="seal" label="Seal is sharpening the pencil…" />;
 
@@ -40,7 +41,8 @@ export default function WritingHome() {
   const draftPrompt = latestDraft ? WRITING_PROMPTS.find(p => p.id === latestDraft.promptId) : undefined;
 
   const latestFor = (promptId: string) => attempts.findLast(a => a.promptId === promptId);
-  const recent = [...attempts].sort((a, b) => b.finishedAt - a.finishedAt).slice(0, 8);
+  const sortedAttempts = [...attempts].sort((a, b) => b.finishedAt - a.finishedAt);
+  const recent = showAll ? sortedAttempts : sortedAttempts.slice(0, 8);
 
   return (
     <div className="space-y-8">
@@ -179,7 +181,7 @@ export default function WritingHome() {
 
       {recent.length > 0 && (
         <section>
-          <h2 className="mb-3 font-serif text-xl font-semibold">Recently Graded Essays</h2>
+          <h2 className="mb-3 font-serif text-xl font-semibold">{showAll ? `All Essays (${sortedAttempts.length})` : 'Recent Essays'}</h2>
           <ul className="card divide-y divide-line text-sm">
             {recent.map(a => {
               const p = WRITING_PROMPTS.find(x => x.id === a.promptId);
@@ -205,6 +207,11 @@ export default function WritingHome() {
               );
             })}
           </ul>
+          {sortedAttempts.length > 8 && (
+            <button className="mt-2 text-sm font-semibold text-accent hover:underline" onClick={() => setShowAll(v => !v)}>
+              {showAll ? 'Show recent only' : `Show all ${sortedAttempts.length} essays`}
+            </button>
+          )}
         </section>
       )}
     </div>

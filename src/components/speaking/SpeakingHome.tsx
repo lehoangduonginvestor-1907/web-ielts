@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Mic, Sparkles } from 'lucide-react';
 import { SPEAKING_TOPICS } from '@/lib/speakingTopics';
@@ -13,6 +14,7 @@ const TIERS = ['Part 1 & Part 2 (Warm-up)', 'Part 3 (In-Depth Discussion)', 'Ful
 
 export default function SpeakingHome() {
   const store = useStore();
+  const [showAll, setShowAll] = useState(false);
   if (!store) return <MascotLoading character="seal" label="Seal is adjusting the mic…" />;
 
   const attempts = store.speakingAttempts ?? [];
@@ -20,7 +22,8 @@ export default function SpeakingHome() {
   const band = speakingBandEstimate(store);
 
   const latestFor = (topicId: string) => attempts.findLast(a => a.topicId === topicId);
-  const recent = [...attempts].sort((a, b) => b.finishedAt - a.finishedAt).slice(0, 8);
+  const sortedAttempts = [...attempts].sort((a, b) => b.finishedAt - a.finishedAt);
+  const recent = showAll ? sortedAttempts : sortedAttempts.slice(0, 8);
 
   return (
     <div className="space-y-8">
@@ -108,7 +111,7 @@ export default function SpeakingHome() {
 
       {recent.length > 0 && (
         <section>
-          <h2 className="mb-3 font-serif text-xl font-semibold">Recent Speaking Sessions</h2>
+          <h2 className="mb-3 font-serif text-xl font-semibold">{showAll ? `All Speaking Sessions (${sortedAttempts.length})` : 'Recent Speaking Sessions'}</h2>
           <ul className="card divide-y divide-line text-sm">
             {recent.map(a => {
               const top = SPEAKING_TOPICS.find(x => x.id === a.topicId);
@@ -134,6 +137,11 @@ export default function SpeakingHome() {
               );
             })}
           </ul>
+          {sortedAttempts.length > 8 && (
+            <button className="mt-2 text-sm font-semibold text-accent hover:underline" onClick={() => setShowAll(v => !v)}>
+              {showAll ? 'Show recent only' : `Show all ${sortedAttempts.length} sessions`}
+            </button>
+          )}
         </section>
       )}
     </div>
