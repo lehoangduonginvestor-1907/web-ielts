@@ -29,14 +29,16 @@ Each Task 2 body paragraph should focus on **1 (or at most 2) clear main ideas**
 In a **Discuss both views and give your own opinion** essay, exploring both sides while forgetting to state a clear **personal stance** (or tossing in a single vague line in the conclusion) severely penalises Task Response. Likewise, a **Two-part question** requires you to answer both questions fully.
 :::
 
-## Quick thesis & paragraph plans for 4 common essay types
+## Quick thesis & paragraph plans for common essay types
 
 | Essay type | Sample thesis (in Introduction) | How to split Body 1 & Body 2 |
 | --- | --- | --- |
 | Opinion (Agree/Disagree) | *While X has merits, I largely agree that...* | Body 1: Reason 1 · Body 2: Reason 2 (or Concession + Rebuttal) |
 | Discussion + Opinion | *Although some favour A, I believe B is more practical.* | Body 1: View A · Body 2: View B + your own stance |
 | Causes & Solutions | *This trend stems from several factors, which require joint action.* | Body 1: 2 Causes · Body 2: 2 Matching solutions |
-| Advantages vs Disadvantages | *Despite notable drawbacks, the benefits of X are more significant.* | Body 1: Drawbacks · Body 2: Outweighing benefits |
+| Advantages & Disadvantages (discuss) | *This development brings clear benefits as well as several drawbacks.* | Body 1: Advantages · Body 2: Disadvantages (no winner required) |
+| Do advantages outweigh disadvantages? | *Despite notable drawbacks, the benefits of X are more significant.* | Body 1: Drawbacks · Body 2: Outweighing benefits |
+| Two-part (direct questions) | *X happens mainly because of A, and I believe this is a positive trend.* | Body 1: Answer question 1 · Body 2: Answer question 2 |
 
 :::check
 In a *"Discuss both views and give your own opinion"* essay, which approach is most likely to lose marks on **Task Response**?

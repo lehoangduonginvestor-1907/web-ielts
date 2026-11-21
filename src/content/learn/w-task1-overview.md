@@ -26,7 +26,7 @@ You don't need—and shouldn't try—to copy every single number from a chart. F
 :::
 
 :::trap Watch your tenses and units
-Always check the time axis before you write: if all years lie in the past (such as 1968 and 2018), write the whole report in **Past Simple**. Use Present Simple only when no years are given or the chart shows current habits.
+Always check the time axis before you write: if all years lie in the past (such as 1968 and 2018), write the whole report in **Past Simple**. Use Present Simple only when no years are given or the chart shows current habits. For **projections** (e.g. 2030 or 2050), switch to future forms: *is expected to reach / is projected to fall / is predicted to overtake*.
 :::
 
 ## Essential vocabulary for describing trends

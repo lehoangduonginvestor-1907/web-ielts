@@ -47,13 +47,17 @@ export const LESSONS: LessonDef[] = [
   { slug: 'r-endings', group: 'reading', title: 'Matching sentence endings', summary: 'The sentence stem tells you where to look; the ending must match both the passage meaning and grammar.', minutes: 6, skill: 'reading', types: ['Matching sentence endings'] },
   { slug: 'r-timing', group: 'reading', title: 'Pacing 60 minutes across 3 passages', summary: 'Passage 1 is easiest, so never let it eat your clock. Use a 17–20–23 plan and know when to move on.', minutes: 5 },
   // ---- Writing ----
-  { slug: 'w-task1-overview', group: 'writing', title: 'Task 1: Writing an overview & key figures', summary: 'Without a clear overview, Task Achievement cannot pass Band 5.5. Learn to group data and pick standout trends.', minutes: 7 },
+  { slug: 'w-scoring', group: 'writing', title: 'How Writing & Speaking are scored', summary: 'Four equally weighted criteria decide your band. See exactly what separates Band 6 from Band 7 and where marks quietly disappear.', minutes: 7 },
+  { slug: 'w-task1-overview', group: 'writing', title: 'Task 1: Writing an overview & key figures', summary: 'Without a clear overview, Task Achievement is capped at Band 5. Learn to group data and pick standout trends.', minutes: 7 },
+  { slug: 'w-task1-comparison', group: 'writing', title: 'Task 1: Comparison charts with no timeline', summary: 'Pie charts, single-year bars, tables, and two-chart prompts: rank, group, and compare instead of describing trends.', minutes: 7 },
   { slug: 'w-task1-map-process', group: 'writing', title: 'Task 1: Describing maps & processes', summary: 'Use passive voice, sequencing linkers, and location prepositions accurately when there are no numbers to compare.', minutes: 7 },
+  { slug: 'w-task2-question', group: 'writing', title: 'Task 2: Reading the prompt, introduction & conclusion', summary: 'Answer the specific issue, not the general topic. Cover every part, write a clear thesis, and keep one position throughout.', minutes: 7 },
   { slug: 'w-task2-peel', group: 'writing', title: 'Task 2: Building arguments with PEEL', summary: 'Point → Explain → Example → Link. Develop ideas in depth instead of listing shallow points.', minutes: 8 },
   // ---- Speaking ----
   { slug: 's-part1-expand', group: 'speaking', title: 'Part 1: Extending answers in 2–3 sentences', summary: 'Avoid abrupt Yes/No replies or memorised scripts. Use a Direct Answer + Reason or Short Example pattern.', minutes: 6 },
   { slug: 's-part2-cuecard', group: 'speaking', title: 'Part 2: Making the most of 1-minute prep', summary: 'Jot down keywords instead of full sentences. Divide your 2-minute talk into 4 stages so you never run dry.', minutes: 7 },
   { slug: 's-part3-reasoning', group: 'speaking', title: 'Part 3: Abstract questions & balanced comparisons', summary: 'Shift from personal stories to broader social viewpoints using past-vs-present comparisons and hypotheticals.', minutes: 7 },
+  { slug: 's-pronunciation', group: 'speaking', title: 'Pronunciation: final sounds, stress & chunking', summary: 'Accent is not penalised, but dropped endings and flat stress are. Fix the habits that cost Vietnamese speakers the most.', minutes: 7 },
   // ---- Grammar (for Writing & Speaking: Grammatical Range & Accuracy) ----
   { slug: 'g-sentence-types', group: 'grammar', title: 'Simple, compound & complex sentences', summary: 'Band 6 needs a mix of simple and complex sentences. Build complex sentences on purpose and avoid fragments and run-ons.', minutes: 7 },
   { slug: 'g-relative-clauses', group: 'grammar', title: 'Relative clauses: who, which, that', summary: 'The quickest way to add a complex structure. Defining vs non-defining clauses, commas, and the errors examiners notice.', minutes: 7 },
