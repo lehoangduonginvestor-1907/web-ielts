@@ -3,7 +3,7 @@ import type { Skill } from './types';
 // Danh mục bài học "cách làm từng dạng câu" và kho luyện theo dạng.
 // Nội dung bài nằm ở src/content/learn/<slug>.md (tự viết, ví dụ tự soạn, không chép đề Cambridge).
 
-export type LessonGroup = 'foundation' | 'listening' | 'reading' | 'writing' | 'speaking';
+export type LessonGroup = 'foundation' | 'listening' | 'reading' | 'writing' | 'speaking' | 'grammar';
 
 export interface LessonDef {
   slug: string;
@@ -21,6 +21,7 @@ export const GROUP_LABEL: Record<LessonGroup, string> = {
   reading: 'Reading',
   writing: 'Writing',
   speaking: 'Speaking',
+  grammar: 'Grammar',
 };
 
 export const LESSONS: LessonDef[] = [
@@ -53,6 +54,16 @@ export const LESSONS: LessonDef[] = [
   { slug: 's-part1-expand', group: 'speaking', title: 'Part 1: Extending answers in 2–3 sentences', summary: 'Avoid abrupt Yes/No replies or memorised scripts. Use a Direct Answer + Reason or Short Example pattern.', minutes: 6 },
   { slug: 's-part2-cuecard', group: 'speaking', title: 'Part 2: Making the most of 1-minute prep', summary: 'Jot down keywords instead of full sentences. Divide your 2-minute talk into 4 stages so you never run dry.', minutes: 7 },
   { slug: 's-part3-reasoning', group: 'speaking', title: 'Part 3: Abstract questions & balanced comparisons', summary: 'Shift from personal stories to broader social viewpoints using past-vs-present comparisons and hypotheticals.', minutes: 7 },
+  // ---- Grammar (for Writing & Speaking: Grammatical Range & Accuracy) ----
+  { slug: 'g-sentence-types', group: 'grammar', title: 'Simple, compound & complex sentences', summary: 'Band 6 needs a mix of simple and complex sentences. Build complex sentences on purpose and avoid fragments and run-ons.', minutes: 7 },
+  { slug: 'g-relative-clauses', group: 'grammar', title: 'Relative clauses: who, which, that', summary: 'The quickest way to add a complex structure. Defining vs non-defining clauses, commas, and the errors examiners notice.', minutes: 7 },
+  { slug: 'g-tenses', group: 'grammar', title: 'Choosing the right tense', summary: 'Past simple for finished data, present perfect for up-to-now, future forms for projections. Keep tenses consistent.', minutes: 7 },
+  { slug: 'g-passive', group: 'grammar', title: 'The passive voice', summary: 'Essential for processes and formal writing. Form it correctly, and know when the active voice is clearer.', minutes: 6 },
+  { slug: 'g-comparisons', group: 'grammar', title: 'Comparing & describing data', summary: 'Comparatives, superlatives, “twice as… as”, and noun vs verb trend phrases for an accurate Task 1.', minutes: 7 },
+  { slug: 'g-conditionals', group: 'grammar', title: 'Conditionals & hypotheticals', summary: 'Real and unreal conditions for Task 2 arguments and Speaking Part 3. Getting the tense pattern right each time.', minutes: 7 },
+  { slug: 'g-articles', group: 'grammar', title: 'Articles: a, an, the, or nothing', summary: 'The most frequent error for Vietnamese learners. A simple decision path for every noun you write.', minutes: 7 },
+  { slug: 'g-agreement', group: 'grammar', title: 'Subject–verb agreement & countable nouns', summary: 'Missing -s endings, “people is”, “informations”. Small slips that pile up and pull Accuracy down.', minutes: 6 },
+  { slug: 'g-linking', group: 'grammar', title: 'Linking words & sentence punctuation', summary: 'Although vs despite vs however: each needs a different structure. Fix comma splices and misused linkers.', minutes: 7 },
 ];
 
 export const findLesson = (slug: string) => LESSONS.find(l => l.slug === slug);

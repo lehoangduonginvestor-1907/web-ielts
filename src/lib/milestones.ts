@@ -50,7 +50,8 @@ export function computeMilestones(s: Store): Milestone[] {
   const clearedRL = Object.values(s.mistakes).filter(m => m.resolved).length;
   const clearedWS = (s.grammarMistakes ?? []).filter(m => m.resolved).length;
   const clearedMistakes = clearedRL + clearedWS;
-  const lessonsDone = LESSONS.filter(l => s.lessons[l.slug]?.done).length;
+  const strategy = LESSONS.filter(l => l.group !== 'grammar');
+  const lessonsDone = strategy.filter(l => s.lessons[l.slug]?.done).length;
 
   const hasL = s.attempts.some(a => !a.incomplete && a.skill === 'listening');
   const hasR = s.attempts.some(a => !a.incomplete && a.skill === 'reading');
@@ -73,7 +74,7 @@ export function computeMilestones(s: Store): Milestone[] {
     tiered('vocab_deck', 'Context Collector', 'Save vocabulary with real sentences from passages', totalWords, [25, 100, 300], 'words'),
     tiered('long_term_memory', 'Long-Term Recall', 'Push flashcards past a 21-day spaced interval', masteredWords, [10, 50, 150], 'mastered'),
     tiered('trap_buster', 'Trap Buster', 'Permanently clear mistakes across the 1–3–7 day cycle', clearedMistakes, [5, 25, 75], 'cleared'),
-    tiered('strategy_scholar', 'Strategy Scholar', 'Complete IELTS question-type strategy lessons', lessonsDone, [4, 12, LESSONS.length], 'lessons'),
+    tiered('strategy_scholar', 'Strategy Scholar', 'Complete IELTS question-type strategy lessons', lessonsDone, [4, 12, strategy.length], 'lessons'),
     tiered('four_skills', '4-Skill Explorer', 'Complete sessions in Listening, Reading, Writing & Speaking', skillsPracticed, [4], 'skills'),
     tiered(
       'target_band',

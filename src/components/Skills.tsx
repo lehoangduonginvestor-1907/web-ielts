@@ -7,13 +7,14 @@ import { drillSummary, typeStats } from '@/lib/progress';
 import { useStore } from '@/lib/store';
 import { MascotBadge, SealMascot } from './Mascots';
 
-const GROUPS: LessonGroup[] = ['foundation', 'listening', 'reading', 'writing', 'speaking'];
+const GROUPS: LessonGroup[] = ['foundation', 'listening', 'reading', 'writing', 'speaking', 'grammar'];
 const INTRO: Record<LessonGroup, string> = {
   foundation: 'Four core habits for every question type. Start here first.',
   listening: 'Step-by-step strategies for every Listening question type.',
   reading: 'Step-by-step strategies for every Reading question type.',
   writing: 'Clear Task 1 and Task 2 structures aligned with official band descriptors.',
   speaking: 'Natural fluency and idea expansion across all 3 Speaking parts.',
+  grammar: 'The structures behind Grammatical Range & Accuracy, the criterion that holds many Writing and Speaking scores at 5.5.',
 };
 
 export default function Skills({ written, drills }: { written: string[]; drills: DrillGroup[] }) {
@@ -27,7 +28,7 @@ export default function Skills({ written, drills }: { written: string[]; drills:
         <div>
           <h1 className="font-serif text-[34px] leading-tight font-semibold">Skills</h1>
           <p className="mt-1 text-ink-2">
-            Learn with Seal across {LESSONS.length} short strategy lessons paired with real Cambridge drills. Completed {doneCount}/{LESSONS.length}.
+            Learn with Seal across {LESSONS.length} short strategy and grammar lessons paired with real Cambridge drills. Completed {doneCount}/{LESSONS.length}.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
             {[
@@ -56,7 +57,7 @@ export default function Skills({ written, drills }: { written: string[]; drills:
         {GROUPS.map(group => (
           <section key={group}>
             <div className="flex items-center gap-2.5">
-              <MascotBadge character="seal" variant={group === 'foundation' ? 'skills' : group} size={30} />
+              <MascotBadge character="seal" variant={group === 'foundation' ? 'skills' : group === 'grammar' ? 'writing' : group} size={30} />
               <h2 className="font-serif text-xl font-semibold">{GROUP_LABEL[group]}</h2>
             </div>
             <p className="mt-0.5 text-sm text-muted">{INTRO[group]}</p>
