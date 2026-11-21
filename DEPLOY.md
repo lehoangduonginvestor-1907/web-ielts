@@ -26,6 +26,20 @@ Kho đề không bao giờ nằm trong git. Trình duyệt chỉ nhận đề v�
    Xong thì xoá dòng token khỏi `.env.local` nếu muốn máy này tiếp tục đọc `content/` tại chỗ.
 6. Mở địa chỉ Vercel, nhập mã người học trên laptop của người học; nhập mã người kèm trên máy mình để vào `/coach`.
 
+## Nhắc học tự động (Telegram)
+
+`vercel.json` đã hẹn Vercel Cron gọi `/api/reminder` lúc 13:00 UTC mỗi ngày, tức **20:00 giờ Việt Nam** (gói miễn phí có thể lệch trong vòng một tiếng, nên tin đến trong khoảng 20:00–20:59). Hôm đó đã học đủ để giữ chuỗi thì không có tin nào được gửi; chưa học thì người học nhận một tin ghi chuỗi ngày, số thẻ và câu sai đến hạn.
+
+Cần đặt thêm trong Settings → Environment Variables rồi Redeploy:
+
+1. `CRON_SECRET`: một chuỗi ngẫu nhiên dài. Vercel tự gửi nó kèm mỗi lần gọi; thiếu biến này thì route trả 401 và không nhắc gì.
+2. **Bot Telegram**: trên Telegram nhắn @BotFather → `/newbot` → lấy token, đặt vào `TELEGRAM_BOT_TOKEN`. Người học mở bot vừa tạo và bấm **Start**, rồi mở `https://api.telegram.org/bot<token>/getUpdates` để lấy số `chat.id`, đặt vào `TELEGRAM_CHAT_ID`. (Muốn nhận qua Discord/Slack/ntfy thì đặt `REMINDER_WEBHOOK_URL` thay cho hai biến này.)
+3. Tùy chọn: `APP_URL` (link web đính kèm trong tin), `REMINDER_TZ_OFFSET` (mặc định 7).
+
+Thử ngay không cần chờ đến tối: Vercel → project → Settings → Cron Jobs → **Run**, hoặc
+`curl -H "Authorization: Bearer <CRON_SECRET>" https://<địa-chỉ-app>/api/reminder`.
+Kết quả JSON có `sent`, `delivered` và nội dung tin; `reason: "already_active"` nghĩa là hôm nay đã học nên không gửi.
+
 ## Khi thêm hoặc sửa đề
 
 Sửa ở `D:/ielts-data/work`, lắp lại bằng `tools/assemble.py`, nén audio mới (bước 1 chỉ nén file chưa có), rồi chạy lại `node scripts/upload-content.mjs`. Script chỉ tải file mới hoặc đã đổi kích thước. Máy chủ giữ đề trong bộ nhớ tối đa 10 phút nên thay đổi có thể hiện chậm chừng đó.

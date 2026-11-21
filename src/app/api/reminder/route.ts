@@ -29,15 +29,18 @@ function streakOf(s: Store, today: string): number {
   return n;
 }
 
+// Nhận cả CRON_SECRET (Vercel Cron tự gửi) lẫn REMINDER_SECRET (cron bên ngoài), để đặt cả hai cũng không chặn nhau
 function secretOk(req: NextRequest): boolean {
-  const secret = process.env.REMINDER_SECRET || process.env.CRON_SECRET;
-  if (!secret) return !authEnabled();
+  const secrets = [process.env.REMINDER_SECRET, process.env.CRON_SECRET].filter((s): s is string => !!s);
+  if (!secrets.length) return !authEnabled();
   const auth = req.headers.get('authorization') ?? '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : (req.nextUrl.searchParams.get('secret') ?? '');
   if (!token) return false;
   const a = Buffer.from(token);
-  const b = Buffer.from(secret);
-  return a.length === b.length && timingSafeEqual(a, b);
+  return secrets.some(s => {
+    const b = Buffer.from(s);
+    return a.length === b.length && timingSafeEqual(a, b);
+  });
 }
 
 /**
