@@ -13,6 +13,7 @@ import { Flame } from './Flame';
 import { ChromeSkillsTip } from './GeminiContextPanel';
 import { HedgehogMascot, HedgehogMood, MascotLoading } from './Mascots';
 import Onboarding from './Onboarding';
+import PushReminderSetting from './PushReminderSetting';
 
 const MOODS = [
   { v: 1 as const, label: 'Drained' },
@@ -184,6 +185,7 @@ export default function Journal() {
                 </div>
               </div>
               {notifMsg && <p className="text-xs text-ink-2">{notifMsg}</p>}
+              <PushReminderSetting />
             </div>
           </div>
           <div className="mt-6 border-t border-line pt-5">

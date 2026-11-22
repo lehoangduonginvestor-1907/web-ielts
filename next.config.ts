@@ -7,6 +7,19 @@ const nextConfig: NextConfig = {
     "/skills": ["./src/content/learn/**"],
     "/skills/[slug]": ["./src/content/learn/**"],
   },
+  // Service worker nhắc học: luôn tải bản mới nhất
+  async headers() {
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { authEnabled } from '@/lib/auth';
 import { addDays } from '@/lib/dates';
 import { loadProgress } from '@/lib/progressFile';
+import { pushConfigured, sendPush } from '@/lib/push';
 import { buildReviewQueue, NEW_CARD_DAILY_CAP } from '@/lib/srs';
 import type { DayLog, Store } from '@/lib/types';
 
@@ -45,8 +46,8 @@ function secretOk(req: NextRequest): boolean {
 
 /**
  * External study reminder trigger (for Vercel Cron / GitHub Actions / self-hosted cron).
- * Checks if today's flame is unlit; if configured with TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID
- * or REMINDER_WEBHOOK_URL, pushes a concise reminder with streak, due flashcards, and due mistakes.
+ * Checks if today's flame is unlit; sends a concise reminder with streak, due flashcards, and due mistakes
+ * via Web Push (VAPID keys + devices enabled in Journal settings), Telegram, and/or REMINDER_WEBHOOK_URL.
  */
 export async function GET(req: NextRequest) {
   if (!secretOk(req)) {
@@ -134,6 +135,20 @@ export async function GET(req: NextRequest) {
       else errors.push(`webhook:${r.status}`);
     } catch (e) {
       errors.push(`webhook:${(e as Error).message}`);
+    }
+  }
+
+  // Thông báo đẩy tới các máy đã bật trong Nhật ký → Cài đặt. Cùng tag với nhắc trong tab nên không hiện trùng.
+  if (pushConfigured()) {
+    try {
+      const body = [pending.length ? `Due today: ${pending.join(' · ')}.` : '', 'A 10-card warm-up is enough to light today’s flame.']
+        .filter(Boolean)
+        .join(' ');
+      const r = await sendPush({ title: headline, body, url: '/', tag: `sealielts-reminder-${today}` });
+      if (r.sent) delivered.push(`push:${r.sent}`);
+      errors.push(...r.errors);
+    } catch (e) {
+      errors.push(`push:${(e as Error).message}`);
     }
   }
 

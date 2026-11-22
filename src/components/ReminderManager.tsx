@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { dayKey } from '@/lib/dates';
 import { dueGrammarMistakes, dueMistakes, todayVocabQueue } from '@/lib/progress';
+import { syncPushSub } from '@/lib/pushClient';
 import { markReminderSent, parseTimeHHMM, reminderSentToday, useReminderPref } from '@/lib/reminder';
 import { isActive, streakOf, useStore } from '@/lib/store';
 
@@ -13,6 +14,11 @@ import { isActive, streakOf, useStore } from '@/lib/store';
 export default function ReminderManager() {
   const store = useStore();
   const { enabled, time } = useReminderPref();
+
+  // Máy đã bật thông báo đẩy: mỗi ngày gửi lại subscription một lần cho chắc
+  useEffect(() => {
+    syncPushSub();
+  }, []);
 
   useEffect(() => {
     if (!enabled || !store?.profile) return;
