@@ -6,6 +6,8 @@ import { drillBooks, type DrillGroup } from './skills';
 import { buildReviewQueue, NEW_CARD_DAILY_CAP, type ReviewQueueResult } from './srs';
 import { WRITING_PROMPTS } from './writingPrompts';
 import { SPEAKING_TOPICS } from './speakingTopics';
+import { isRevision } from './revision';
+import { isOldFormatBook, isOldFormatTest } from './books';
 
 // Bài làm thật: không phải làm lại câu sai, không phải bài bỏ dở (trả lời chưa tới một nửa)
 const realAttempts = (s: Store) => s.attempts.filter(a => !a.focus?.length && !a.incomplete);
@@ -40,7 +42,7 @@ function firstTimeOnTest(s: Store, a: Attempt): boolean {
 
 /** Bài tính vào band: thi thử cả 40 câu (audio không tua được, có giới hạn giờ, không tắt giờ) trên đề chưa gặp. */
 export function countsForBand(s: Store, a: Attempt): boolean {
-  return a.mode === 'exam' && a.total === 40 && !a.focus?.length && !a.incomplete && !a.resumed && !a.untimed && firstTimeOnTest(s, a);
+  return a.mode === 'exam' && a.total === 40 && !a.focus?.length && !a.incomplete && !a.resumed && !a.untimed && !isOldFormatTest(a.testId) && firstTimeOnTest(s, a);
 }
 
 export function bandEstimate(s: Store, skill: Skill) {
@@ -113,7 +115,8 @@ export function firstUnitScores(s: Store, index: TestIndexEntry[], skill: Skill,
 }
 
 function unitAccuracy(s: Store, index: TestIndexEntry[], skill: Skill, n: number) {
-  const recent = firstUnitScores(s, index, skill, n).slice(-TIER_WINDOW);
+  // Đề dạng cũ (Cam 5–9) không dùng để mở bậc: độ khó có thể lệch đề hiện tại
+  const recent = firstUnitScores(s, index, skill, n).filter(r => !isOldFormatTest(r.testId)).slice(-TIER_WINDOW);
   const acc = recent.length ? recent.reduce((x, r) => x + r.score / r.total, 0) / recent.length : null;
   return { count: recent.length, acc };
 }
@@ -142,7 +145,7 @@ export function tierProgress(s: Store, skill: Skill, index: TestIndexEntry[]) {
 
 // Đề "để dành" cho thi thử cuối kỳ: cuốn mới nhất, khi đã có từ 4 cuốn trở lên
 export function reservedBook(index: TestIndexEntry[]): number | null {
-  const books = [...new Set(index.map(t => t.book))].sort((a, b) => a - b);
+  const books = [...new Set(index.map(t => t.book))].filter(b => !isOldFormatBook(b)).sort((a, b) => a - b);
   return books.length >= 4 ? books[books.length - 1] : null;
 }
 
@@ -162,7 +165,7 @@ export function nextUnit(s: Store, index: TestIndexEntry[], skill: Skill): Sugge
   const drill = drillBooks(index);
   const candidates: Suggestion[] = [];
   for (const t of index) {
-    if (t.book === reserved || drill.includes(t.book)) continue;
+    if (t.book === reserved || drill.includes(t.book) || isOldFormatBook(t.book)) continue;
     for (const u of t[skill]) {
       if (!allowed.includes(u.n)) continue;
       if (u.audio === false) continue; // chưa có audio thì chưa giao
@@ -230,7 +233,8 @@ export function activeDaysThisWeek(s: Store) {
 // ---------- Writing & Speaking ----------
 
 export function writingBandEstimate(s: Store) {
-  const graded = (s.writingAttempts ?? []).filter(a => a.feedback?.scores.overall !== undefined).slice(-3);
+  // Bản sửa đã có góp ý trước nên không phản ánh band viết mới: không tính
+  const graded = (s.writingAttempts ?? []).filter(a => !isRevision(a) && a.feedback?.scores.overall !== undefined).slice(-3);
   if (!graded.length) return null;
   const bands = graded.map(a => a.feedback!.scores.overall);
   const avg = bands.reduce((x, y) => x + y, 0) / bands.length;
@@ -248,7 +252,7 @@ export function speakingBandEstimate(s: Store) {
 // Lộ trình bậc thang Writing:
 // Bậc 0: Viết theo khung từng đoạn (step) -> Bậc 1: Viết cả bài (full) sau 2 bài step -> Bậc 2: Thi thử bấm giờ (exam) sau 2 bài full
 export function writingTierOf(s: Store): number {
-  const list = s.writingAttempts ?? [];
+  const list = (s.writingAttempts ?? []).filter(a => !isRevision(a));
   const stepDone = list.filter(a => a.mode === 'step').length;
   const fullDone = list.filter(a => a.mode === 'full' || a.mode === 'exam').length;
   if (stepDone < 2) return 0;
@@ -311,7 +315,8 @@ export function weeklyPulse(s: Store, today = dayKey()) {
  * - Khi đã làm hết thì quay lại đề từng đạt band thấp nhất.
  */
 export function nextWritingPrompt(s: Store): { prompt: WritingPrompt; reason: string } {
-  const attempts = s.writingAttempts ?? [];
+  // Bản sửa không phải bài mới: không tính vào việc cân bằng Task hay chọn đề làm lại
+  const attempts = (s.writingAttempts ?? []).filter(a => !isRevision(a));
   const doneIds = new Set(attempts.map(a => a.promptId));
   const doneCats = new Set(
     attempts
@@ -321,7 +326,7 @@ export function nextWritingPrompt(s: Store): { prompt: WritingPrompt; reason: st
 
   const avgTaskBand = (task: WritingTaskType) => {
     const scored = attempts
-      .filter(a => a.task === task && a.feedback?.scores.overall !== undefined)
+      .filter(a => a.task === task && !isRevision(a) && a.feedback?.scores.overall !== undefined)
       .slice(-3);
     if (!scored.length) return null;
     return scored.reduce((sum, a) => sum + a.feedback!.scores.overall, 0) / scored.length;

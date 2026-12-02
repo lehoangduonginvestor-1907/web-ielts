@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Headphones, RotateCcw, X } from 'lucide-react';
 import { logSeconds } from '@/lib/store';
+import { compareDictation, type DictOp } from '@/lib/dictation';
 
 export interface DictationItem {
   n: number; // số câu hỏi
@@ -10,36 +11,6 @@ export interface DictationItem {
   start: number;
   end: number;
   text: string; // câu dẫn chứng trong transcript
-}
-
-const words = (s: string) => s.split(/\s+/).filter(Boolean);
-const norm = (w: string) =>
-  w
-    .toLowerCase()
-    .replace(/[’‘`]/g, "'")
-    .replace(/[^a-z0-9']/g, '');
-
-// So khớp từ (LCS): đánh dấu từ nào của câu gốc đã được chép đúng
-function compare(target: string[], typed: string[]) {
-  const a = target.map(norm);
-  const b = typed.map(norm).filter(Boolean);
-  const dp = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
-  for (let i = a.length - 1; i >= 0; i--)
-    for (let j = b.length - 1; j >= 0; j--) dp[i][j] = a[i] && a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-  const hit = new Array<boolean>(a.length).fill(false);
-  let i = 0;
-  let j = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] && a[i] === b[j]) {
-      hit[i] = true;
-      i++;
-      j++;
-    } else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
-    else j++;
-  }
-  // dấu câu đứng riêng (vd. "–") không tính
-  const counted = a.map(x => !!x);
-  return { hit, ok: hit.filter((h, k) => h && counted[k]).length, all: counted.filter(Boolean).length };
 }
 
 // Chép chính tả câu dẫn chứng của các câu nghe sai: nghe lại đúng đoạn đó, gõ những gì nghe được, so với transcript.
@@ -88,10 +59,10 @@ export default function Dictation({ items, onClose }: { items: DictationItem[]; 
   }, [idx]);
 
   if (!item) return null;
-  const target = words(item.text);
-  const res = checked ? compare(target, words(typed)) : null;
+  const res = checked ? compareDictation(item.text, typed) : null;
 
   const next = () => {
+    audio.current?.pause();
     setIdx(i => i + 1);
     setTyped('');
     setChecked(false);
@@ -100,7 +71,13 @@ export default function Dictation({ items, onClose }: { items: DictationItem[]; 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4" onMouseDown={onClose}>
-      <div className="card w-full max-w-xl p-5 sm:p-6" onMouseDown={e => e.stopPropagation()}>
+      <div
+        className="card w-full max-w-xl p-5 sm:p-6"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Dictation for question ${item.n}`}
+        onMouseDown={e => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between gap-3">
           <p className="eyebrow">
             Dictation · Q{item.n} · {idx + 1}/{items.length}
@@ -109,7 +86,7 @@ export default function Dictation({ items, onClose }: { items: DictationItem[]; 
             <X size={16} />
           </button>
         </div>
-        <p className="mt-2 text-sm text-ink-2">Listen to the clip containing the answer you missed and type what you hear as closely as you can. Replay it as many times as you need.</p>
+        <p className="mt-2 text-sm text-ink-2">Listen to the clip containing the answer you missed and type what you hear as closely as you can. Replay it as many times as you need. Ctrl+Enter checks it.</p>
         <audio ref={audio} src={item.audio} preload="metadata" />
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <button className="btn-primary" onClick={play}>
@@ -133,21 +110,30 @@ export default function Dictation({ items, onClose }: { items: DictationItem[]; 
           spellCheck={false}
           autoFocus
           onKeyDown={e => {
-            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) setChecked(true);
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && typed.trim()) setChecked(true);
           }}
         />
         {res && (
           <div className="mt-3 rounded-lg border border-line bg-paper/70 p-3">
-            <p className="font-serif text-[16px] leading-relaxed">
-              {target.map((w, k) => (
-                <span key={k} className={res.hit[k] ? 'text-good' : 'font-semibold text-bad underline decoration-bad/60 underline-offset-2'}>
-                  {w}{' '}
-                </span>
+            <p className="font-serif text-[16px] leading-loose">
+              {res.ops.map((o, k) => (
+                <OpWord key={k} o={o} />
               ))}
             </p>
             <p className="num mt-2 text-sm text-ink-2">
-              {res.ok}/{res.all} words matched. Red words were missed or misspelled — replay the clip and listen closely for them.
+              {res.ok}/{res.total} words correct
+              {res.wrong > 0 && <> · <span className="font-semibold text-bad">{res.wrong} misheard</span></>}
+              {res.missing > 0 && <> · <span className="font-semibold text-ember">{res.missing} missing</span></>}
+              {res.extra > 0 && <> · <span className="font-semibold text-muted">{res.extra} extra</span></>}
             </p>
+            {res.ok < res.total || res.extra > 0 ? (
+              <p className="mt-1 text-xs text-muted">
+                <span className="text-bad">Red</span>: you wrote something else (your version is crossed out above it) ·{' '}
+                <span className="text-ember">dashed</span>: you missed it · <span className="line-through">grey</span>: not in the audio. Replay and listen for those.
+              </p>
+            ) : (
+              <p className="mt-1 text-xs font-semibold text-good">Perfect — every word matched.</p>
+            )}
           </div>
         )}
         <div className="mt-4 flex flex-wrap justify-end gap-2">
@@ -178,5 +164,34 @@ export default function Dictation({ items, onClose }: { items: DictationItem[]; 
         </div>
       </div>
     </div>
+  );
+}
+
+function OpWord({ o }: { o: DictOp }) {
+  if (o.kind === 'ok') return <span className="text-good">{o.word} </span>;
+  if (o.kind === 'missing')
+    return (
+      <span className="rounded-sm border-b-2 border-dashed border-ember px-0.5 font-semibold text-ember" title="Missed">
+        <span className="sr-only">(missed: </span>
+        {o.word}
+        <span className="sr-only">)</span>{' '}
+      </span>
+    );
+  if (o.kind === 'extra')
+    return (
+      <del className="text-muted decoration-1" title="Not in the audio">
+        <span className="sr-only">(extra: </span>
+        {o.typed}
+        <span className="sr-only">)</span>{' '}
+      </del>
+    );
+  return (
+    <span className="inline-flex flex-col items-start align-bottom leading-tight" title={`You wrote “${o.typed}”`}>
+      <span className="sr-only">(you wrote </span>
+      <del className="text-[11px] text-muted">{o.typed}</del>
+      <span className="sr-only">, should be </span>
+      <span className="font-semibold text-bad underline decoration-bad/60 underline-offset-2">{o.word}&nbsp;</span>
+      <span className="sr-only">)</span>
+    </span>
   );
 }

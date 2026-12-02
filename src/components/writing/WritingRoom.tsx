@@ -10,7 +10,9 @@ import {
   Clock,
   Layers,
   NotebookPen,
+  PenLine,
   Sparkles,
+  Target,
   ZoomIn,
 } from 'lucide-react';
 import type { WritingAttempt, WritingFeedback, WritingMode, WritingPrompt, WritingSentenceFix } from '@/lib/types';
@@ -38,6 +40,8 @@ import GeminiGradeGuide from '../GeminiGradeGuide';
 import { MascotLoading, SealMascot } from '../Mascots';
 import { AttemptHistoryButton, AttemptHistoryList } from '../AttemptHistory';
 import { writingHistory } from '@/lib/history';
+import { locateInText, pickFocusFixes, versionOf } from '@/lib/revision';
+import { FixChecklist, RevisedLink, RevisionCompare } from './RevisionPanel';
 
 type Phase = 'intro' | 'writing' | 'review';
 
@@ -71,6 +75,7 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
   const [activeAttemptId, setActiveAttemptId] = useState<string | null>(attemptId ?? null);
   const [selectedFix, setSelectedFix] = useState<number | null>(null);
   const [reviewTab, setReviewTab] = useState<'fixes' | 'paragraphs' | 'sample'>('fixes');
+  const [revisionOf, setRevisionOf] = useState<string | null>(null); // đang viết bản sửa của bài này
   // Mở một bài cũ khác từ danh sách lịch sử (cùng trang, chỉ đổi ?attempt=)
   const [seenAttempt, setSeenAttempt] = useState(attemptId);
   if (attemptId !== seenAttempt) {
@@ -82,6 +87,12 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
     }
   }
   const history = useMemo(() => (store ? writingHistory(store, prompt.id) : []), [store, prompt.id]);
+  // Chọn một câu sửa (từ danh sách hay từ thẻ "sửa trước") thì cuộn tới đúng chỗ trong bài
+  useEffect(() => {
+    if (selectedFix === null) return;
+    const t = setTimeout(() => document.getElementById(`fix-mark-${selectedFix}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30);
+    return () => clearTimeout(t);
+  }, [selectedFix, reviewTab]);
   const [zoomChart, setZoomChart] = useState(false);
   const [showSupport, setShowSupport] = useState(true);
   const [vocabToast, setVocabToast] = useState<string | null>(null);
@@ -161,11 +172,20 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
       return;
     }
     const write = () =>
-      saveWritingDraft({ promptId: prompt.id, mode, text, stepTexts, seconds, startedAt, ...(examUntimed ? { untimed: true } : {}) });
+      saveWritingDraft({
+        promptId: prompt.id,
+        mode,
+        text,
+        stepTexts,
+        seconds,
+        startedAt,
+        ...(examUntimed ? { untimed: true } : {}),
+        ...(revisionOf ? { revisionOf } : {}),
+      });
     latestDraft.current = write;
     const t = setTimeout(write, 600);
     return () => clearTimeout(t);
-  }, [phase, prompt.id, mode, text, stepTexts, seconds, startedAt, examUntimed]);
+  }, [phase, prompt.id, mode, text, stepTexts, seconds, startedAt, examUntimed, revisionOf]);
   useEffect(() => {
     const saveNow = () => latestDraft.current?.();
     const onVis = () => document.visibilityState === 'hidden' && saveNow();
@@ -186,13 +206,33 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
       setSeconds(draft.seconds);
       setStartedAt(draft.startedAt);
       setUntimed(!!draft.untimed);
+      setRevisionOf(draft.revisionOf ?? null);
     } else {
       setText('');
       setStepTexts(prompt.scaffold.map(() => ''));
       setSeconds(0);
       setStartedAt(Date.now());
+      setRevisionOf(null);
     }
     setPhase('writing');
+  };
+
+  /** Viết bản sửa từ một bài đã chấm: mở trình soạn thảo với nguyên văn bài cũ, cạnh danh sách câu cần sửa. */
+  const startRevision = (from: WritingAttempt) => {
+    if (hasDraft && draft?.revisionOf === from.id) {
+      start(true);
+    } else {
+      if (hasDraft && !window.confirm('Starting a revision replaces the unfinished draft you saved for this prompt. Continue?')) return;
+      setMode('full');
+      setUntimed(false);
+      setText(from.text);
+      setStepTexts(prompt.scaffold.map(() => ''));
+      setSeconds(0);
+      setStartedAt(Date.now());
+      setRevisionOf(from.id);
+      setPhase('writing');
+    }
+    router.replace(`/writing/${prompt.id}`, { scroll: false });
   };
 
   /** Gửi JSON Gemini trả về lên máy chủ để kiểm tra (đủ điểm, đúng bài) và tính band. */
@@ -226,12 +266,13 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
       text: essayText,
       wordCount: countWords(essayText),
       ...(examUntimed ? { untimed: true } : {}),
+      ...(revisionOf ? { revisionOf } : {}),
     };
     recordWritingAttempt(attempt);
     setActiveAttemptId(id);
     setPhase('review');
     router.replace(`/writing/${prompt.id}?attempt=${id}`, { scroll: false });
-  }, [combinedText, prompt.id, prompt.task, mode, startedAt, seconds, examUntimed, router]);
+  }, [combinedText, prompt.id, prompt.task, mode, startedAt, seconds, examUntimed, revisionOf, router]);
 
   // Auto-submit when time runs out in Timed Mock Exam mode
   useEffect(() => {
@@ -309,7 +350,15 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
               <p className="mt-6 rounded-xl border border-ember/30 bg-ember-soft/60 px-4 py-3 text-[13px] text-ink-2">
                 <span className="font-semibold text-ink">Saved draft</span> ·{' '}
                 {countWords(draft.mode === 'step' ? draft.stepTexts.join(' ') : draft.text)} words · {fmtClock(draft.seconds)} spent ·{' '}
-                {draft.mode === 'step' ? 'Guided Paragraphs' : draft.mode === 'exam' ? (draft.untimed ? 'Mock Exam, no time limit' : 'Timed Mock Exam') : 'Full Essay'}
+                {draft.revisionOf
+                  ? 'Revision of a graded essay'
+                  : draft.mode === 'step'
+                    ? 'Guided Paragraphs'
+                    : draft.mode === 'exam'
+                      ? draft.untimed
+                        ? 'Mock Exam, no time limit'
+                        : 'Timed Mock Exam'
+                      : 'Full Essay'}
               </p>
             )}
 
@@ -351,6 +400,16 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
   }
 
   const fb = attempt?.feedback;
+  const allW = store.writingAttempts ?? [];
+  const parentOf = (a?: WritingAttempt) => (a?.revisionOf ? allW.find(x => x.id === a.revisionOf) : undefined);
+  const latestChild = attempt ? allW.filter(x => x.revisionOf === attempt.id).at(-1) : undefined;
+  // Đang viết bản sửa: bản gốc để hiện danh sách câu cần sửa bên cạnh
+  const revisingFrom = phase === 'writing' && revisionOf ? allW.find(x => x.id === revisionOf) : undefined;
+  const focusFixes = fb && attempt ? pickFocusFixes(fb, attempt.text) : [];
+  const showFix = (idx: number) => {
+    setReviewTab('fixes');
+    setSelectedFix(idx);
+  };
 
   const saveSuggestedVocab = () => {
     if (!fb || !attempt) return;
@@ -398,7 +457,11 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
           <div className="truncate text-sm font-semibold">{prompt.title}</div>
           <div className="text-xs text-muted">
             {prompt.task === 'task1' ? 'Task 1' : 'Task 2'} · {prompt.categoryLabel} ·{' '}
-            {phase === 'review' ? 'Review & Band Score' : mode === 'step' ? 'Guided Paragraphs' : mode === 'exam' ? (untimed ? 'Mock Exam · no time limit' : 'Timed Mock Exam') : 'Practice'}
+            {phase === 'review'
+              ? 'Review & Band Score'
+              : revisionOf
+                ? `Revising v${revisingFrom ? versionOf(revisingFrom, allW) : 1}`
+                : mode === 'step' ? 'Guided Paragraphs' : mode === 'exam' ? (untimed ? 'Mock Exam · no time limit' : 'Timed Mock Exam') : 'Practice'}
           </div>
         </div>
         {phase === 'writing' ? (
@@ -456,6 +519,14 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
                   dangerouslySetInnerHTML={{ __html: prompt.chartSvg }}
                 />
               </div>
+            )}
+
+            {revisingFrom?.feedback && (
+              <FixChecklist
+                fixes={revisingFrom.feedback.sentenceFixes}
+                text={combinedText}
+                title={`Fixes from v${versionOf(revisingFrom, allW)} (updates as you edit)`}
+              />
             )}
 
             {(phase === 'review' || mode !== 'exam') && (
@@ -630,12 +701,26 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
             <div className="mx-auto max-w-2xl space-y-6">
               {attempt && (
                 <GeminiGradeGuide
+                  key={attempt.id}
                   kind="writing"
                   attemptId={attempt.id}
                   graded={!!fb}
                   getPrompt={() => buildWritingManualPrompt({ prompt, essay: attempt.text, attemptId: attempt.id })}
                   onSubmit={json => gradeFromGemini(attempt, json)}
                 />
+              )}
+
+              {attempt?.revisionOf && (
+                <RevisionCompare key={attempt.id} attempt={attempt} parent={parentOf(attempt)} version={versionOf(attempt, allW)} promptId={prompt.id} />
+              )}
+              {latestChild && <RevisedLink child={latestChild} version={versionOf(latestChild, allW)} promptId={prompt.id} />}
+              {attempt?.mockId && (
+                <Link href={`/writing/mock?id=${attempt.mockId}`} className="card flex items-center gap-3 p-4 text-sm transition-colors hover:border-accent">
+                  <Clock size={16} className="shrink-0 text-accent" />
+                  <span className="flex-1">
+                    Part of a 60-minute Writing test. <span className="font-semibold">See both tasks and the combined band</span>
+                  </span>
+                </Link>
               )}
 
               {fb && attempt && (
@@ -722,6 +807,49 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
                     )}
                   </div>
 
+                  {/* Hai việc nên sửa trước, mỗi việc gắn với một câu trong bài, rồi viết bản sửa */}
+                  <div className="card p-5 sm:p-6">
+                    <p className="eyebrow flex items-center gap-1.5 text-ember">
+                      <Target size={13} /> Fix these first
+                    </p>
+                    {focusFixes.length > 0 ? (
+                      <ol className="mt-3 space-y-3">
+                        {focusFixes.map((idx, k) => {
+                          const f = fb.sentenceFixes[idx];
+                          return (
+                            <li key={idx} className="flex gap-3">
+                              <span className="num mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-ember-soft text-xs font-bold text-ember">
+                                {k + 1}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                                  <span className="rounded bg-sunk px-2 py-0.5 font-bold text-ink">{CRITERION_NAME[f.criterion]}</span>
+                                  {f.errorPattern && <span className="rounded bg-ember-soft px-2 py-0.5 font-medium text-ember">{f.errorPattern}</span>}
+                                </div>
+                                <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-2">{f.reasonVi}</p>
+                                <button onClick={() => showFix(idx)} className="mt-1 text-xs font-semibold text-accent hover:underline">
+                                  Show it in my essay →
+                                </button>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    ) : (
+                      <ul className="mt-2 list-disc space-y-1 pl-4 text-[13.5px] leading-relaxed text-ink-2">
+                        {fb.prioritiesVi.slice(0, 2).map((s, i) => (
+                          <li key={i}>{s}</li>
+                        ))}
+                      </ul>
+                    )}
+                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+                      <button className="btn-primary" onClick={() => startRevision(attempt)}>
+                        <PenLine size={15} /> {hasDraft && draft?.revisionOf === attempt.id ? 'Resume revision' : `Revise this essay (v${versionOf(attempt, allW) + 1})`}
+                      </button>
+                      <span className="text-xs text-muted">Edit this text with the fixes beside you, then grade the new version and compare.</span>
+                    </div>
+                  </div>
+
                   {/* 4 Criteria Breakdown */}
                   <div className="grid gap-3 sm:grid-cols-2">
                     {[
@@ -765,6 +893,7 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
                           <HighlightedEssay
                             text={attempt.text}
                             fixes={fb.sentenceFixes}
+                            priority={[...(selectedFix !== null ? [selectedFix] : []), ...focusFixes]}
                             selected={selectedFix}
                             onSelect={setSelectedFix}
                           />
@@ -870,28 +999,23 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
 function HighlightedEssay({
   text,
   fixes,
+  priority = [],
   selected,
   onSelect,
 }: {
   text: string;
   fixes: WritingSentenceFix[];
+  priority?: number[];
   selected: number | null;
   onSelect: (idx: number) => void;
 }) {
   const spans: { start: number; end: number; idx: number }[] = [];
-  const lower = text.toLowerCase();
-  fixes.forEach((f, idx) => {
-    const needle = f.original.trim();
-    if (!needle) return;
-    let pos = text.indexOf(needle);
-    if (pos < 0) pos = lower.indexOf(needle.toLowerCase());
-    if (pos >= 0) {
-      const end = pos + needle.length;
-      if (!spans.some(s => pos < s.end && end > s.start)) {
-        spans.push({ start: pos, end, idx });
-      }
-    }
-  });
+  // Câu ưu tiên đặt trước để không bị một câu sửa dài hơn chồng lên che mất
+  const order = [...new Set([...priority, ...fixes.map((_, i) => i)])].filter(i => i >= 0 && i < fixes.length);
+  for (const idx of order) {
+    const r = locateInText(text, fixes[idx].original);
+    if (r && !spans.some(s => r.start < s.end && r.end > s.start)) spans.push({ ...r, idx });
+  }
   spans.sort((a, b) => a.start - b.start);
 
   const pieces: React.ReactNode[] = [];
@@ -902,6 +1026,7 @@ function HighlightedEssay({
     pieces.push(
       <mark
         key={`m-${sp.idx}`}
+        id={`fix-mark-${sp.idx}`}
         onClick={() => onSelect(sp.idx)}
         className={`cursor-pointer rounded px-0.5 transition-colors ${
           active ? 'bg-ember text-white' : 'bg-ember-soft text-ink underline decoration-ember decoration-dotted underline-offset-2'

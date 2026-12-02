@@ -29,6 +29,8 @@ npm run dev -- -p 3100   # http://localhost:3100
 
 Chuỗi ngày: một ngày được tính khi làm xong ít nhất 1 phần, hoặc ôn ≥ 10 thẻ, hoặc học ≥ 10 phút. Cứ 7 ngày liên tiếp được 1 vé nghỉ (tối đa 2), tự dùng khi lỡ một ngày.
 
+Sự kiện Giáng sinh (`src/lib/season.ts`, lặp lại mỗi năm): 24–25/12 các trang chính đổi giao diện (phòng làm bài giữ nguyên); từ 24 tới hết 31/12 mở được hộp quà 3 vé nghỉ (được giữ vượt mức 2) và xem tổng kết năm ở `/wrapped`. Xem trước khi chưa tới ngày: mở `/?event=noel`, tắt bằng `/?event=off`; bản xem trước không cộng vé.
+
 Dữ liệu học nằm trong `localStorage` của trình duyệt (khoá `ielts.v1`) để phản hồi tức thì, và được đồng bộ với máy chủ (`/api/progress`: `data/progress.json` khi chạy trên máy, Vercel Blob khi deploy). Học trên hai máy thì hai bản được gộp, không bản nào ghi đè bản nào. Vẫn có thể sao lưu tay ở *Nhật ký → Cài đặt*.
 
 ## Chấm Writing và Speaking

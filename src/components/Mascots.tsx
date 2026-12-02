@@ -45,6 +45,17 @@ function Blush({ cx, cy, rx = 5.5, ry = 3.2 }: { cx: number; cy: number; rx?: nu
   );
 }
 
+/** Mũ Giáng sinh: luôn có trong hình nhưng chỉ hiện khi nằm trong [data-event="noel"] (xem globals.css). */
+function SantaHat({ x, y }: { x: number; y: number }) {
+  return (
+    <g className="m-hat" transform={`translate(${x} ${y})`} stroke={INK} strokeWidth="1.9" strokeLinejoin="round">
+      <path d="M-17 0 C-15 -17 0 -27 15 -21 C24 -17 28 -8 28 -1 C24 -8 20 -10 15 -9 C17 -6 18 -3 18 0 Z" fill="#c5363f" />
+      <circle cx="28" cy="1.5" r="4.6" fill="#fffdf9" />
+      <rect x="-21" y="-4" width="42" height="8.5" rx="4.2" fill="#fffdf9" />
+    </g>
+  );
+}
+
 export type SealPose = 'listening' | 'reading' | 'writing' | 'speaking' | 'skills' | 'celebrate' | 'encourage';
 export type HedgehogPose = 'journal' | 'mistakes' | 'vocab' | 'goal' | 'sleepy' | 'celebrate';
 export type DuoMood = 'welcome' | 'done' | 'study';
@@ -107,7 +118,7 @@ export function SealMascot({
 
       {/* Lọn tóc xoăn nhỏ trên đỉnh đầu */}
       {hasCurl && (
-        <path d="M58 28 Q55 20 61 19 Q66 19 64 24" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" />
+        <path className="m-nohat" d="M58 28 Q55 20 61 19 Q66 19 64 24" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" />
       )}
 
       {/* Má hồng phúng phính */}
@@ -222,8 +233,10 @@ export function SealMascot({
       {pose === 'writing' && (
         <g>
           {/* Mũ beret nghệ sĩ */}
-          <path d="M42 29 C42 18, 78 18, 78 29 Q60 32 42 29 Z" fill={EMBER} stroke={INK} strokeWidth="1.8" />
-          <line x1="60" y1="20" x2="62" y2="16" stroke={INK} strokeWidth="1.8" strokeLinecap="round" />
+          <g className="m-nohat">
+            <path d="M42 29 C42 18, 78 18, 78 29 Q60 32 42 29 Z" fill={EMBER} stroke={INK} strokeWidth="1.8" />
+            <line x1="60" y1="20" x2="62" y2="16" stroke={INK} strokeWidth="1.8" strokeLinecap="round" />
+          </g>
           {/* Bút máy bên vây phải */}
           <g transform="translate(88, 63) rotate(22)">
             <rect x="0" y="0" width="6" height="19" rx="2" fill={GOLD} stroke={INK} strokeWidth="1.6" />
@@ -249,10 +262,12 @@ export function SealMascot({
       {pose === 'skills' && (
         <g>
           {/* Mũ cử nhân nhỏ nhắn */}
-          <polygon points="60,13 84,21 60,29 36,21" fill={INK} stroke={INK} strokeWidth="1.5" strokeLinejoin="round" />
-          <path d="M46 25 V31 Q60 35 74 31 V25" fill={INK} />
-          <line x1="80" y1="22" x2="82" y2="33" stroke={GOLD} strokeWidth="2" strokeLinecap="round" />
-          <circle cx="82" cy="34" r="2.2" fill={GOLD} />
+          <g className="m-nohat">
+            <polygon points="60,13 84,21 60,29 36,21" fill={INK} stroke={INK} strokeWidth="1.5" strokeLinejoin="round" />
+            <path d="M46 25 V31 Q60 35 74 31 V25" fill={INK} />
+            <line x1="80" y1="22" x2="82" y2="33" stroke={GOLD} strokeWidth="2" strokeLinecap="round" />
+            <circle cx="82" cy="34" r="2.2" fill={GOLD} />
+          </g>
           {/* Bóng đèn sáng kiến */}
           <g transform="translate(92, 16)">
             <circle cx="9" cy="9" r="6.5" fill={GOLD} stroke={INK} strokeWidth="1.5" />
@@ -282,6 +297,7 @@ export function SealMascot({
           strokeLinejoin="round"
         />
       )}
+      <SantaHat x={60} y={30} />
       </g>
     </svg>
   );
@@ -334,7 +350,7 @@ export function HedgehogMascot({
       </g>
 
       {/* Chiếc lá nhỏ cài trên gai */}
-      <g className="m-leaf">
+      <g className="m-leaf m-nohat">
         <path d="M63 19 Q66 9 76 10 Q74 19 63 19 Z" fill={SCARF_2} stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
         <path d="M64.5 17.5 Q69 14 73 12" fill="none" stroke={SCARF_1} strokeWidth="1.1" strokeLinecap="round" />
       </g>
@@ -495,6 +511,7 @@ export function HedgehogMascot({
           <circle cx="91" cy="17" r="2.5" fill={SCARF_1} />
         </g>
       )}
+      <SantaHat x={60} y={35} />
       </g>
     </svg>
   );
@@ -605,6 +622,7 @@ export function MascotDuo({
         {/* Vây vẫy */}
         <path d="M26 70 Q15 75 20 82 Q28 83 32 76 Z" fill={SEAL_BODY} stroke={INK} strokeWidth="2" />
         <path className="m-wave-r" d="M88 70 Q98 67 96 76 Q90 80 84 75 Z" fill={SEAL_BODY} stroke={INK} strokeWidth="2" />
+        <SantaHat x={57} y={30} />
         </g>
       </g>
 
@@ -643,7 +661,8 @@ export function MascotDuo({
         <rect x="44" y="73" width="5" height="20" rx="1.5" fill="#246353" stroke={INK} strokeWidth="1.5" />
         <rect x="52" y="78" width="14" height="6" rx="1.2" fill="#fffdf8" />
         {/* Lá nhỏ trên gai */}
-        <path className="m-leaf" d="M61 19 Q64 9 74 10 Q72 19 61 19 Z" fill={SCARF_2} stroke={INK} strokeWidth="1.5" strokeLinejoin="round" />
+        <path className="m-leaf m-nohat" d="M61 19 Q64 9 74 10 Q72 19 61 19 Z" fill={SCARF_2} stroke={INK} strokeWidth="1.5" strokeLinejoin="round" />
+        <SantaHat x={58} y={35} />
         </g>
       </g>
 

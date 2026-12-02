@@ -11,6 +11,7 @@ import type { Store } from '@/lib/types';
 import { addDays, dayKey, daysBetween } from '@/lib/dates';
 import { dueGrammarMistakes, dueMistakes, todayVocabQueue, typeStats } from '@/lib/progress';
 import { isActive, streakOf, useStore } from '@/lib/store';
+import { useSeason } from '@/lib/useSeason';
 import { HedgehogMascot, MascotBadge, SealMascot, type HedgehogPose, type SealPose } from './Mascots';
 
 type Who =
@@ -120,9 +121,10 @@ function buildDynamicTips(store: Store | null, hour: number): string[] {
   return out;
 }
 
-function smartGreeting(store: Store | null, hour: number): string {
+function smartGreeting(store: Store | null, hour: number, noel: boolean): string {
   const name = store?.profile?.name;
   const who = name ? `, ${name}` : '';
+  if (noel) return `Merry Christmas${who}! Do a little today if you feel like it, then go and enjoy the day 🎄`;
   if (store?.profile) {
     const today = dayKey();
     const yesterday = addDays(today, -1);
@@ -195,6 +197,7 @@ const noopSubscribe = () => () => {};
 export default function MascotBuddy() {
   const path = usePathname();
   const store = useStore();
+  const noel = !!useSeason()?.themed;
   const hidden = useSyncExternalStore(subscribeHidden, () => readFlag('local', HIDE_KEY), () => false);
   const hour = useSyncExternalStore(noopSubscribe, () => new Date().getHours(), () => 12);
   const [bubble, setBubbleState] = useState<{ text: string; path: string } | null>(null);
@@ -239,11 +242,11 @@ export default function MascotBuddy() {
     if (hidden || !hasProfile || readFlag('session', GREET_KEY)) return;
     writeFlag('session', GREET_KEY, true);
     const t = setTimeout(() => {
-      say(smartGreeting(storeRef.current, new Date().getHours()), 6000);
+      say(smartGreeting(storeRef.current, new Date().getHours(), noel), 6000);
       setHop((h) => h + 1);
     }, 900);
     return () => clearTimeout(t);
-  }, [hidden, hasProfile, say]);
+  }, [hidden, hasProfile, say, noel]);
 
   if (!hasProfile) return null;
 

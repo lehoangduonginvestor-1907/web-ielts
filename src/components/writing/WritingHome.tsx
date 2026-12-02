@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, FileText, PenTool, Sparkles } from 'lucide-react';
+import { ArrowRight, Clock, FileText, PenTool, Sparkles } from 'lucide-react';
 import type { WritingPrompt, WritingTaskType } from '@/lib/types';
 import { WRITING_PROMPTS } from '@/lib/writingPrompts';
 import { writingBandEstimate, writingTierOf } from '@/lib/progress';
@@ -11,6 +11,7 @@ import { usePref } from '@/lib/hooks';
 import { fmtBand } from '@/lib/band';
 import { dayKey, fmtDay } from '@/lib/dates';
 import { MascotLoading, SealMascot } from '../Mascots';
+import { MOCK_DRAFT_KEY } from '@/lib/writingMock';
 
 const TASK_KEY = 'ielts.writing.task';
 
@@ -35,8 +36,10 @@ export default function WritingHome() {
     new Map(WRITING_PROMPTS.filter(p => p.task === task).map(p => [p.category, p.categoryLabel])).entries(),
   );
 
+  const mockDraft = drafts[MOCK_DRAFT_KEY];
+  const hasMockDraft = !!mockDraft?.mock && (mockDraft.text.trim().length > 0 || mockDraft.mock.text2.trim().length > 0);
   const latestDraft = Object.values(drafts)
-    .filter(d => d.text.trim().length > 0 || d.stepTexts.some(x => x.trim().length > 0))
+    .filter(d => d.promptId !== MOCK_DRAFT_KEY && (d.text.trim().length > 0 || d.stepTexts.some(x => x.trim().length > 0)))
     .sort((a, b) => b.startedAt - a.startedAt)[0];
   const draftPrompt = latestDraft ? WRITING_PROMPTS.find(p => p.id === latestDraft.promptId) : undefined;
 
@@ -89,6 +92,23 @@ export default function WritingHome() {
           </span>
         </Link>
       )}
+
+      {/* Thi thử Writing đủ 60 phút: Task 1 + Task 2 chung một đồng hồ */}
+      <Link href="/writing/mock" className="card group flex items-center gap-4 p-4 transition-colors hover:bg-sunk/50 sm:p-5">
+        <Clock size={22} className="shrink-0 text-accent" />
+        <div className="min-w-0 flex-1">
+          <p className={`eyebrow ${hasMockDraft ? 'text-ember' : ''}`}>{hasMockDraft ? 'Test in progress' : 'Full Writing test'}</p>
+          <p className="mt-1 font-semibold">Task 1 + Task 2 in 60 minutes</p>
+          <p className="font-serif text-sm text-muted">
+            {hasMockDraft
+              ? 'Pick up your unfinished 60-minute test where you left it.'
+              : 'One shared clock like the real exam. Each task gets its own report, plus a combined Writing band.'}
+          </p>
+        </div>
+        <span className={`${hasMockDraft ? 'btn-primary' : 'btn-ghost'} shrink-0 whitespace-nowrap`}>
+          {hasMockDraft ? 'Resume test' : 'Start'} <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" />
+        </span>
+      </Link>
 
       {/* Progressive writing path & Band */}
       <section className="grid gap-4 md:grid-cols-[1.5fr_1fr]">
