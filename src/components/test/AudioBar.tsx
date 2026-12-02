@@ -53,7 +53,11 @@ const AudioBar = forwardRef<AudioHandle, Props>(function AudioBar({ src, label, 
     };
     return {
       play: () => void a.current?.play(),
-      pause: () => a.current?.pause(),
+      pause: () => {
+        pendingSeek.current = null;
+        stopAt.current = null;
+        a.current?.pause();
+      },
       seek: (to, play = false) => {
         stopAt.current = null;
         setRange(null);
@@ -116,6 +120,8 @@ const AudioBar = forwardRef<AudioHandle, Props>(function AudioBar({ src, label, 
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      // Đang mở hộp thoại (vd. Dictation): phím thuộc về hộp thoại, không phát / tua bài nghe phía sau
+      if (document.querySelector('[aria-modal="true"]')) return;
       if (e.code === 'Space') {
         e.preventDefault();
         toggle();

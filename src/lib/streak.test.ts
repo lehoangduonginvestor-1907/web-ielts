@@ -141,3 +141,31 @@ describe('earning freezes', () => {
     expect(store.getStore().freezes).toBe(0);
   });
 });
+
+describe('claimGift', () => {
+  it('adds the freezes once, on top of the usual limit of 2', async () => {
+    const { addDays } = await import('./dates');
+    const store = await loadStore(emptyStore({ days: run('2026-11-21', 2, addDays), freezes: 2 }));
+    expect(store.claimGift('noel-2026', 3)).toBe(true);
+    expect(store.claimGift('noel-2026', 3)).toBe(false);
+    expect(store.getStore().freezes).toBe(5);
+    expect(store.getStore().gifts).toEqual({ 'noel-2026': 3 });
+  });
+
+  it('keeps gifted freezes when a 7-day reward comes later', async () => {
+    const { addDays } = await import('./dates');
+    const store = await loadStore(emptyStore({ days: run('2026-11-20', 6, addDays), freezes: 5 }));
+    store.logSeconds(600);
+    expect(store.getStore().freezes).toBe(5);
+  });
+
+  it('repairs a streak that broke over the holiday', async () => {
+    const { addDays } = await import('./dates');
+    const store = await loadStore(emptyStore({ days: run('2026-11-18', 5, addDays), freezes: 0 }));
+    store.claimGift('noel-2026', 3);
+    const s = store.getStore();
+    expect([...s.frozenDays].sort()).toEqual(['2026-11-19', '2026-11-20']);
+    expect(s.freezes).toBe(1);
+    expect(store.streakOf(s, '2026-11-21')).toBe(5);
+  });
+});

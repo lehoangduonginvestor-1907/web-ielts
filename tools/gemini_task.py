@@ -41,4 +41,4 @@ Inputs:
 - Audio files (keep each file's own extension in the map):
 {audio}{miss}
 
-Write D:/ielts-data/work/specs/{tid}.json and run the slicer to produce {tid}.text.json, then write {tid}.q.json and {tid}.audio.json. From D:/web-ielts, run the verify commands until the validator shows no error line for {tid}, then give the final report.""")
+{('Note for this test: ' + t['note'] + chr(10) + chr(10)) if t.get('note') else ''}Write D:/ielts-data/work/specs/{tid}.json and run the slicer to produce {tid}.text.json, then write {tid}.q.json and {tid}.audio.json. From D:/web-ielts, run the verify commands until the validator shows no error line for {tid}, then give the final report.""")
