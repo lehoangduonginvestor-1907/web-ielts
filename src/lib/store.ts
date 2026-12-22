@@ -252,13 +252,12 @@ function touchDay(s: Store, key: string): DayLog {
 
 function afterActivity(s: Store, key: string, wasActive: boolean) {
   if (!wasActive && isActive(s.days[key])) {
-    // Mỗi 7 ngày liên tiếp được thưởng một vé nghỉ (giữ tối đa 2)
+    // Mỗi 7 ngày liên tiếp được thưởng một vé nghỉ (giữ tối đa 2; vé quà sự kiện vượt mức này thì giữ nguyên)
     const streak = streakOf(s);
     let earnedFreeze = false;
-    if (streak > 0 && streak % 7 === 0) {
-      const before = s.freezes;
-      s.freezes = Math.min(2, s.freezes + 1);
-      earnedFreeze = s.freezes > before;
+    if (streak > 0 && streak % 7 === 0 && s.freezes < 2) {
+      s.freezes++;
+      earnedFreeze = true;
     }
     if (key === dayKey() && claimOnce(`streak:${key}`)) {
       const isMilestone = STREAK_MILESTONES.has(streak);
@@ -390,6 +389,28 @@ export function applyFreezes() {
   }
 }
 
+/** Mở quà sự kiện: mỗi sự kiện một lần (kể cả trên nhiều máy), được giữ vượt mức 2 vé thông thường. */
+export function claimGift(id: string, freezes: number): boolean {
+  if (load().gifts?.[id]) return false;
+  let total = 0;
+  update(s => {
+    (s.gifts ??= {})[id] = freezes;
+    s.freezes += freezes;
+    total = s.freezes;
+  });
+  emitCelebration({
+    kind: 'gift',
+    character: 'seal',
+    title: `+${freezes} Streak Freezes!`,
+    detail: `You now have ${total}. If you miss a day, one is used for you, so your streak stays safe.`,
+    badge: 'freeze',
+    sfx: 'celebrate',
+  });
+  applyFreezes(); // vừa nghỉ lễ xong mới mở quà: dùng vé ngay để nối lại chuỗi
+  pushSoon();
+  return true;
+}
+
 // ---------- Bài làm ----------
 
 export { mistakeKey };
@@ -510,7 +531,8 @@ export function saveProfile(p: Profile) {
 const DAY_MS = 86400000;
 const GRAMMAR_GAPS = [1, 3, 7];
 
-function calcWritingTier(list: WritingAttempt[]): number {
+function calcWritingTier(all: WritingAttempt[]): number {
+  const list = all.filter(a => !a.revisionOf); // bản sửa không tính vào bậc thang
   const stepDone = list.filter(a => a.mode === 'step').length;
   const fullDone = list.filter(a => a.mode === 'full' || a.mode === 'exam').length;
   if (stepDone < 2) return 0;
@@ -526,16 +548,19 @@ function calcSpeakingTier(list: SpeakingAttempt[]): number {
   return 2;
 }
 
-export function recordWritingAttempt(a: WritingAttempt) {
+export function recordWritingAttempt(a: WritingAttempt | WritingAttempt[], draftKey?: string) {
+  const list = Array.isArray(a) ? a : [a];
+  if (!list.length) return;
   let unlockedTier: number | null = null;
   update(s => {
     const prevTier = calcWritingTier(s.writingAttempts ?? []);
-    const k = dayKey(a.finishedAt);
+    const k = dayKey(list[0].finishedAt);
     const was = isActive(s.days[k]);
     const d = touchDay(s, k);
-    d.units += 1;
-    (s.writingAttempts ??= []).push(a);
-    if (s.writingDrafts) delete s.writingDrafts[a.promptId];
+    d.units += list.length;
+    (s.writingAttempts ??= []).push(...list);
+    // Bài lẻ xoá nháp của chính đề đó; thi 60 phút xoá nháp của phòng thi (không đụng nháp luyện riêng từng đề)
+    if (s.writingDrafts) delete s.writingDrafts[draftKey ?? list[0].promptId];
     const nextTier = calcWritingTier(s.writingAttempts);
     if (nextTier > prevTier) unlockedTier = nextTier;
     afterActivity(s, k, was);
@@ -560,6 +585,12 @@ export function updateWritingAttempt(id: string, fn: (a: WritingAttempt) => void
     if (a) fn(a);
   });
   pushSoon();
+}
+
+export function deleteWritingDraft(key: string) {
+  update(s => {
+    if (s.writingDrafts) delete s.writingDrafts[key];
+  });
 }
 
 export function saveWritingDraft(d: WritingDraft) {

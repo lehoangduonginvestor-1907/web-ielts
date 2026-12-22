@@ -1,5 +1,6 @@
 import type { Attempt, Skill, SpeakingAttempt, Store, WritingAttempt } from './types';
 import { fmtBand } from './band';
+import { versionOf } from './revision';
 
 // Lịch sử làm bài: mọi lần nộp đều được giữ (không lần nào ghi đè lần trước).
 // Các hàm dưới đây biến bài đã nộp thành từng dòng để xem lại, mới nhất lên đầu.
@@ -70,7 +71,9 @@ export function writingHistory(s: Store, promptId: string): HistoryItem[] {
         title: `${a.wordCount} words`,
         score: band !== undefined ? fmtBand(band) : 'Ungraded',
         tone: band !== undefined ? bandTone(band) : 'none',
-        tags: [WRITING_MODE[a.mode], ...(a.untimed ? ['No time limit'] : [])],
+        tags: a.revisionOf
+          ? [`Revision v${versionOf(a, s.writingAttempts ?? [])}`]
+          : [WRITING_MODE[a.mode], ...(a.untimed ? ['No time limit'] : [])],
         seconds: a.seconds,
       };
     });

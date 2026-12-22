@@ -291,6 +291,18 @@ export interface WritingAttempt {
   addedVocab?: boolean;
   addedMistakes?: boolean;
   untimed?: boolean; // thi thử nhưng tắt giới hạn giờ
+  revisionOf?: string; // bản sửa: id của bản trước (đã chấm) mà bài này viết lại
+  mockId?: string; // thuộc một lượt thi Writing 60 phút (Task 1 + Task 2 cùng mockId)
+}
+
+/** Nháp của phòng thi Writing 60 phút (lưu trong writingDrafts dưới khoá MOCK_DRAFT_KEY; text = bài Task 1). */
+export interface WritingMockDraft {
+  t1: string; // id đề Task 1
+  t2: string; // id đề Task 2
+  text2: string; // bài Task 2
+  tab: WritingTaskType;
+  s1: number; // giây đã dành cho Task 1
+  s2: number;
 }
 
 export interface WritingDraft {
@@ -301,6 +313,8 @@ export interface WritingDraft {
   seconds: number;
   startedAt: number;
   untimed?: boolean;
+  revisionOf?: string;
+  mock?: WritingMockDraft;
 }
 
 export type SpeakingPartNum = 1 | 2 | 3;
@@ -416,6 +430,7 @@ export interface Store {
   highlights: Record<string, { p: number; start: number; end: number }[]>; // khoá: testId:R:n
   freezes: number;
   frozenDays: string[];
+  gifts?: Record<string, number>; // quà sự kiện đã mở: khoá sự kiện (vd. noel-2026) → số vé nghỉ được tặng
   lessons: Record<string, LessonState>; // khoá: slug bài học
   writingAttempts?: WritingAttempt[];
   writingDrafts?: Record<string, WritingDraft>;

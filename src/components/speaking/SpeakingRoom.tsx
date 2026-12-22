@@ -1170,7 +1170,7 @@ Examiner Conduct Rules (follow strictly — this is an exam, not a lesson):
                       {fb.gradedFrom === 'audio' ? `Graded from audio · ${fb.gradedBy ?? 'Gemini'}` : 'Legacy grade (from transcript)'}
                     </p>
                   </div>
-                  <div className="grid flex-1 grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  <div className="grid flex-[1_1_18rem] grid-cols-2 gap-2.5 sm:grid-cols-4">
                     {[
                       ['Fluency', fb.scores.fc],
                       ['Lexical', fb.scores.lr],

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bandEstimate, countsForBand, nextUnit, reservedBook, tierOf, unitScore } from './progress';
 import type { TestIndexEntry } from './types';
 import { attempt, DAY, emptyStore } from '@/test/factories';
+import { drillBooks } from './skills';
 
 const T0 = Date.UTC(2026, 10, 1);
 
@@ -95,5 +96,24 @@ describe('tiers', () => {
       attempts: idx.filter(t => t.book !== 13).map((t, i) => p1(t.id, 5, T0 + i)),
     });
     expect(nextUnit(doneAllButBook13, idx, 'reading')).toBeNull();
+  });
+});
+
+describe('older papers (Cam 5–9)', () => {
+  const cur = index([10, 11, 12, 13, 14, 15, 19]);
+  const withOld = index([5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 19]);
+
+  it('leaves the drill pool, reserved book and suggested path as they were', () => {
+    expect(drillBooks(withOld)).toEqual(drillBooks(cur));
+    expect(drillBooks(withOld)).toEqual([10, 11]);
+    expect(reservedBook(withOld)).toBe(19);
+    expect(nextUnit(emptyStore(), withOld, 'reading')?.testId).toBe('c12t1');
+  });
+
+  it('never counts toward the band estimate', () => {
+    const old = exam('c6t1', 39, T0);
+    const s = emptyStore({ attempts: [old] });
+    expect(countsForBand(s, old)).toBe(false);
+    expect(bandEstimate(s, 'reading')).toBeNull();
   });
 });

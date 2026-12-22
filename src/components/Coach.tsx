@@ -2,6 +2,7 @@
 
 import type { MistakeReason, Store, TestIndexEntry } from '@/lib/types';
 import { bandEstimate, countsForBand, fullAttempts, speakingBandEstimate, typeStats, writingBandEstimate } from '@/lib/progress';
+import { isOldFormatTest } from '@/lib/books';
 import { isActive, longestStreak, streakOf } from '@/lib/store';
 import { addDays, dayKey, daysBetween, fmtDay, fmtDuration, weekdayName } from '@/lib/dates';
 import { bandFor, fmtBand } from '@/lib/band';
@@ -231,7 +232,7 @@ export default function Coach({ store, index }: { store: Store | null; index: Te
                 <span className="flex-1 font-semibold">
                   {testName(a.testId)} · {a.skill === 'listening' ? 'Listening' : 'Reading'}
                   <span className="ml-2 text-xs font-normal text-muted">
-                    {countsForBand(store, a) ? 'mock · counts for band' : a.mode === 'exam' ? 'mock · seen test' : 'practice'}
+                    {countsForBand(store, a) ? 'mock · counts for band' : a.mode === 'exam' ? (isOldFormatTest(a.testId) ? 'mock · older paper' : 'mock · seen test') : 'practice'}
                   </span>
                 </span>
                 <span className="num">{a.score}/40</span>

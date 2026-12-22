@@ -43,7 +43,7 @@ export default function Nav() {
   return (
     <>
       {/* Desktop: sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r border-line bg-paper px-4 py-6 lg:flex">
+      <aside className="nav-season fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r border-line bg-paper px-4 py-6 lg:flex">
         <Link href="/" className="flex items-center justify-between gap-2 px-2">
           <Logo />
           <MascotDuo size={54} mood="study" />
@@ -80,7 +80,7 @@ export default function Nav() {
       </aside>
 
       {/* Mobile: compact top bar with live streak flame */}
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-paper/95 px-4 py-2.5 backdrop-blur lg:hidden">
+      <header className="nav-season sticky top-0 z-20 flex items-center justify-between border-b border-line bg-paper/95 px-4 py-2.5 backdrop-blur lg:hidden">
         <Link href="/" className="flex items-center gap-2">
           <Logo className="text-[20px]" />
         </Link>

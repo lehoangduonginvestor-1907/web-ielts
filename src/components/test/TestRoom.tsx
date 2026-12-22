@@ -115,7 +115,7 @@ export default function TestRoom(props: RoomProps) {
   const [audioDone, setAudioDone] = useState<number | null>(null); // thi thử nghe: mốc bắt đầu 2 phút kiểm tra
   const audioRef = useRef<AudioHandle>(null);
   const seekOnStart = useRef<{ t: number; play: boolean } | null>(null);
-  const [dictating, setDictating] = useState(false);
+  const [dictating, setDictating] = useState<DictationItem[] | null>(null);
   // Làm lại câu sai / luyện theo dạng phần nghe: tua sẵn tới ngay trước đoạn của các câu cần làm
   const startAt = useMemo(() => {
     if (isReading || !focus?.length || units.length !== 1) return undefined;
@@ -377,7 +377,7 @@ export default function TestRoom(props: RoomProps) {
     setMobilePane('text');
   };
   // Xem lại bài nghe: phát lại đúng đoạn chứa đáp án (và tô nó trong transcript)
-  const timedUnit = !isReading && hasTiming((unit as ListeningPart).script);
+  const clipOf = (ex: Explanation) => (isReading ? null : textRange((unit as ListeningPart).script, ex.evidence));
   const replay = (ex: Explanation) => {
     const r = textRange((unit as ListeningPart).script, ex.evidence);
     if (!r) return;
@@ -400,6 +400,16 @@ export default function TestRoom(props: RoomProps) {
         }
     }
   }
+  const openDictation = (items: DictationItem[]) => {
+    audioRef.current?.pause();
+    setDictating(items);
+  };
+  // Chép riêng một câu sai, ngay từ thẻ lời giải của câu đó
+  const dictateOne = (n: number, ex: Explanation) => {
+    const r = clipOf(ex);
+    if (!r || !ex.evidence) return;
+    openDictation([{ n, audio: `/api/audio/${(unit as ListeningPart).audio}`, start: r.start, end: r.end, text: ex.evidence }]);
+  };
 
   // ---------- Màn mở đầu ----------
   if (phase === 'intro') {
@@ -465,7 +475,9 @@ export default function TestRoom(props: RoomProps) {
     onLocate: locate,
     reasonFor: phase === 'review' ? { testId, skill } : undefined,
     wordGuard: phase === 'doing' && mode === 'practice',
-    onReplay: phase === 'review' && timedUnit ? replay : undefined,
+    onReplay: phase === 'review' && !isReading ? replay : undefined,
+    onDictate: phase === 'review' && !isReading ? dictateOne : undefined,
+    hasClip: phase === 'review' && !isReading ? (ex: Explanation) => !!clipOf(ex) : undefined,
   };
   const filterBar =
     phase === 'review' && wrongNums.length > 0 ? (
@@ -485,7 +497,7 @@ export default function TestRoom(props: RoomProps) {
           <span className="text-muted">No missed questions in this {isReading ? 'passage' : 'part'}.</span>
         )}
         {dictationItems.length > 0 && (
-          <button className="btn-ghost ml-auto" onClick={() => setDictating(true)}>
+          <button className="btn-ghost ml-auto" onClick={() => openDictation(dictationItems)}>
             <Headphones size={15} /> Dictation for {dictationItems.length} missed {dictationItems.length === 1 ? 'clip' : 'clips'}
           </button>
         )}
@@ -725,7 +737,7 @@ export default function TestRoom(props: RoomProps) {
         )}
       </footer>
 
-      {dictating && <Dictation items={dictationItems} onClose={() => setDictating(false)} />}
+      {dictating && <Dictation items={dictating} onClose={() => setDictating(null)} />}
 
       {confirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4" onMouseDown={() => setConfirm(null)}>

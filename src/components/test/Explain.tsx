@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowUpRight, Check, Headphones, Quote, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Check, Headphones, Keyboard, Quote, Sparkles } from 'lucide-react';
 import type { Explanation, Skill } from '@/lib/types';
 import { md } from '@/lib/markup';
 
@@ -20,12 +20,17 @@ export default function Explain({
   onLocate,
   locateLabel = 'Locate in passage',
   onReplay,
+  onDictate,
+  clipMissing,
   context,
 }: {
   ex?: Explanation;
   onLocate?: () => void;
   locateLabel?: string;
   onReplay?: () => void;
+  onDictate?: () => void;
+  /** bài nghe nhưng câu dẫn chứng không có mốc thời gian: báo rõ thay vì ẩn nút */
+  clipMissing?: boolean;
   context?: ExplainContext;
 }) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -84,6 +89,11 @@ export default function Explain({
                   <Headphones size={13} /> Replay clip
                 </button>
               )}
+              {onDictate && (
+                <button onClick={onDictate} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
+                  <Keyboard size={13} /> Dictate this
+                </button>
+              )}
               {onLocate && (
                 <button onClick={onLocate} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
                   {locateLabel} <ArrowUpRight size={13} />
@@ -96,6 +106,11 @@ export default function Explain({
             <span>{ex.evidence}</span>
           </blockquote>
           {ex.vi && <p className="mt-1 pl-[22px] text-ink-2 italic">{ex.vi}</p>}
+          {clipMissing && (
+            <p className="mt-1.5 pl-[22px] text-xs text-muted">
+              This clip has no audio timing yet, so it can’t be replayed or dictated on its own. Use “Locate in transcript” and the player above.
+            </p>
+          )}
         </div>
       )}
       <div>

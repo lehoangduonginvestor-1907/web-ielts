@@ -633,3 +633,221 @@ mark.ev {
     animation: none !important;
   }
 }
+
+/* ---------- Giáng sinh (lib/season.ts): chỉ có tác dụng bên trong [data-event="noel"] ---------- */
+
+.m-hat {
+  display: none;
+}
+[data-event="noel"] .m-hat {
+  display: inline;
+}
+[data-event="noel"] .m-nohat {
+  display: none;
+}
+
+[data-event="noel"] {
+  --color-accent: #1f5f49;
+  --color-accent-2: #174a39;
+  --color-accent-soft: #dceee2;
+  --color-ember: #c5363f;
+  --color-ember-soft: #fbe3e1;
+}
+.season-shell[data-event="noel"] {
+  position: relative;
+  isolation: isolate; /* để tuyết và dây đèn (z-index âm) nằm trên nền, dưới nội dung */
+  min-height: 100dvh;
+  background: linear-gradient(#d9e8e8, var(--color-paper) 560px);
+}
+.season-lights {
+  position: absolute;
+  z-index: -1;
+  top: 2.75rem; /* dưới thanh đầu trang trên điện thoại */
+  left: 0;
+  right: 0;
+}
+@media (width >= 64rem) {
+  .season-lights {
+    top: 0;
+    left: 14rem;
+    width: calc(100% - 14rem);
+  }
+}
+
+/* Thanh điều hướng đổi sang màu thông đêm bằng cách đổi bảng màu bên trong nó */
+[data-event="noel"] .nav-season {
+  --color-paper: #17392f;
+  --color-surface: #20493c;
+  --color-sunk: #265445;
+  --color-ink: #fdf6e9;
+  --color-ink-2: #d8e4da;
+  --color-muted: #adc6b8;
+  --color-line: #2f5d4d;
+  --color-accent: #f7c25a;
+  --color-ember: #ffb0a0;
+  --color-ember-soft: #4a3a33;
+  color: var(--color-ink);
+}
+
+.lights-on {
+  animation: lights 2.4s ease-in-out infinite alternate;
+}
+.lights-late {
+  animation-delay: -2.4s;
+}
+@keyframes lights {
+  0%,
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.1;
+  }
+}
+
+.snow {
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.snow i {
+  position: absolute;
+  top: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(110 155 170 / 0.28);
+  opacity: 0.9;
+  animation: snow-fall linear infinite;
+}
+@keyframes snow-fall {
+  from {
+    transform: translate(0, -12px);
+  }
+  to {
+    transform: translate(var(--drift), 100dvh);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snow {
+    display: none;
+  }
+}
+
+.noel-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: linear-gradient(#12302f, #1f4a4b);
+  color: #fdf6e9;
+  box-shadow: var(--shadow-card);
+}
+.noel-card > svg {
+  z-index: -2;
+}
+.noel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  padding: 0.6rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: background-color 0.15s;
+}
+
+.gift-lid {
+  transform-box: fill-box;
+  transform-origin: 100% 100%;
+  transition: transform 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.gift-box.is-open .gift-lid {
+  transform: translate(7px, -2px) rotate(32deg);
+}
+
+/* Wrapped: mỗi trang một màu nền */
+.wrapped {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  overflow-x: clip;
+  transition: background-color 0.45s;
+}
+.wrapped[data-tone="night"] {
+  background: #12302f;
+  color: #fdf6e9;
+}
+.wrapped[data-tone="berry"] {
+  background: #a42b36;
+  color: #fff4ea;
+}
+.wrapped[data-tone="pine"] {
+  background: #1f5f49;
+  color: #fdf6e9;
+}
+.wrapped[data-tone="frost"] {
+  background: #cfe3e8;
+  color: var(--color-ink);
+}
+.wrapped[data-tone="cream"] {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+.wrapped[data-tone="gold"] {
+  background: #f5c65c;
+  color: var(--color-ink);
+}
+.wrapped > svg {
+  z-index: -2;
+}
+.wr-in {
+  animation: wr-in 0.55s ease-out both;
+}
+.wr-in:nth-child(2) {
+  animation-delay: 0.12s;
+}
+.wr-in:nth-child(3) {
+  animation-delay: 0.24s;
+}
+.wr-in:nth-child(4) {
+  animation-delay: 0.36s;
+}
+@keyframes wr-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.wr-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 999px;
+  padding: 0.65rem 1.1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  transition: background-color 0.15s, opacity 0.15s;
+}
+.wr-nav:hover {
+  background: rgb(127 127 127 / 0.2);
+}
+.wrapped[data-tone="night"] .wr-nav:not(.wr-next) {
+  background: #12302f;
+}
+.wr-nav:disabled {
+  visibility: hidden;
+}
+.wr-next {
+  background: #fdf8ee;
+  color: #3b2e28;
+  box-shadow: var(--shadow-card);
+}
+.wr-next:hover {
+  background: #fff;
+}

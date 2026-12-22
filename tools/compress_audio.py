@@ -24,10 +24,20 @@ def convert(src, dst):
         stream.bit_rate = 48000 if rate > 8000 else 24000
         stream.layout = "mono"
         resampler = av.AudioResampler(format=stream.format, layout="mono", rate=rate)
-        for frame in inp.decode(audio=0):
-            frame.pts = None
-            for f in resampler.resample(frame):
-                out.mux(stream.encode(f))
+        bad = 0
+        for packet in inp.demux(audio=0):
+            # Vài bản rip (vd. Cam 5) có khung MP3 hỏng: bỏ qua khung đó như trình duyệt vẫn làm, thay vì bỏ cả file
+            try:
+                frames = packet.decode()
+            except av.error.InvalidDataError:
+                bad += 1
+                continue
+            for frame in frames:
+                frame.pts = None
+                for f in resampler.resample(frame):
+                    out.mux(stream.encode(f))
+        if bad:
+            print(f"  {os.path.basename(src)}: bỏ qua {bad} khung hỏng", flush=True)
         for f in resampler.resample(None):
             out.mux(stream.encode(f))
         out.mux(stream.encode(None))

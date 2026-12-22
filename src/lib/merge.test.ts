@@ -6,6 +6,39 @@ import { attempt, DAY, emptyStore, word } from '@/test/factories';
 const T0 = Date.UTC(2026, 10, 1);
 
 describe('mergeStores', () => {
+  it('keeps an event gift opened on only one device, minus the freezes already spent there', () => {
+    const opened = emptyStore({ freezes: 4, gifts: { 'noel-2026': 3 }, frozenDays: ['2026-12-24'] }); // 2 + 3 − 1
+    const other = emptyStore({ freezes: 2 });
+    expect(mergeStores(opened, other)).toMatchObject({ freezes: 4, gifts: { 'noel-2026': 3 } });
+    expect(mergeStores(other, opened)).toMatchObject({ freezes: 4, gifts: { 'noel-2026': 3 } });
+    // Cả hai máy cùng mở: chỉ tính một lần
+    const both = emptyStore({ freezes: 5, gifts: { 'noel-2026': 3 } });
+    expect(mergeStores(both, both).freezes).toBe(5);
+    // Không có quà: vẫn theo bản sau như trước
+    expect(mergeStores(emptyStore({ freezes: 2 }), emptyStore({ freezes: 1 })).freezes).toBe(1);
+  });
+
+  it('drops Writing drafts (single, revision or 60-minute test) once that sitting was submitted on either device', () => {
+    const T = Date.UTC(2026, 10, 30);
+    const draft = (promptId: string) => ({ promptId, mode: 'exam' as const, text: 'x', stepTexts: [], seconds: 60, startedAt: T });
+    const sub = (id: string, promptId: string, mockId?: string) => ({
+      id,
+      promptId,
+      task: 'task2' as const,
+      mode: 'exam' as const,
+      startedAt: T,
+      finishedAt: T + 3600_000,
+      seconds: 3600,
+      text: 'essay',
+      wordCount: 1,
+      ...(mockId ? { mockId } : {}),
+    });
+    const a = emptyStore({ writingDrafts: { __mock60: draft('__mock60'), p1: draft('p1'), p2: draft('p2') } });
+    const b = emptyStore({ writingAttempts: [sub('w1', 'p9', 'm1'), sub('w2', 'p1')] });
+    expect(Object.keys(mergeStores(a, b).writingDrafts ?? {})).toEqual(['p2']);
+    expect(Object.keys(mergeStores(b, a).writingDrafts ?? {})).toEqual(['p2']);
+  });
+
   it('keeps attempts from both devices, in time order', () => {
     const a1 = attempt({ finishedAt: T0 + 2000 });
     const a2 = attempt({ finishedAt: T0 + 1000 });

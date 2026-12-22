@@ -1,4 +1,5 @@
 import type { Skill } from './types';
+import { isOldFormatBook } from './books';
 
 // Danh mục bài học "cách làm từng dạng câu" và kho luyện theo dạng.
 // Nội dung bài nằm ở src/content/learn/<slug>.md (tự viết, ví dụ tự soạn, không chép đề Cambridge).
@@ -100,7 +101,8 @@ export const drillsOf = (groups: DrillGroup[], l: LessonDef) => (l.skill && l.ty
 
 // Hai cuốn cũ nhất làm kho luyện theo dạng (khi đã có từ 6 cuốn): không giao trong lộ trình
 // để câu luyện dạng không trùng với đề luyện theo phần và đề thi thử.
+// Chỉ tính cuốn dạng mới (Cam 10+), để thêm Cam 5–9 không đổi kho luyện dạng đang dùng.
 export function drillBooks(index: { book: number }[]): number[] {
-  const books = [...new Set(index.map(t => t.book))].sort((a, b) => a - b);
+  const books = [...new Set(index.map(t => t.book))].filter(b => !isOldFormatBook(b)).sort((a, b) => a - b);
   return books.length >= 6 ? books.slice(0, 2) : [];
 }

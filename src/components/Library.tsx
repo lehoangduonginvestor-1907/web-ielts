@@ -9,6 +9,7 @@ import { nextUnit, reservedBook, tierOf, tierUnits, unitScore } from '@/lib/prog
 import { bandFor, fmtBand } from '@/lib/band';
 import { usePref } from '@/lib/hooks';
 import { drillBooks } from '@/lib/skills';
+import { isOldFormatBook } from '@/lib/books';
 import { MascotBadge, SealMascot } from './Mascots';
 
 const SKILL_KEY = 'ielts.libskill';
@@ -18,11 +19,17 @@ export default function Library({ index }: { index: TestIndexEntry[] }) {
   const [skillPref, choose] = usePref<Skill>(SKILL_KEY, 'listening');
   const skill: Skill = skillPref === 'reading' ? 'reading' : 'listening';
 
-  // Path books first (oldest first), then drill books, and reserved mock book last
+  // Path books first (oldest first), then drill books, the reserved mock book, and older-format extras last
   const reserved = reservedBook(index);
   const drill = drillBooks(index);
   const sorted = [...new Set(index.map(t => t.book))].sort((a, b) => a - b);
-  const books = [...sorted.filter(b => b !== reserved && !drill.includes(b)), ...sorted.filter(b => drill.includes(b)), ...sorted.filter(b => b === reserved)];
+  const current = sorted.filter(b => !isOldFormatBook(b));
+  const books = [
+    ...current.filter(b => b !== reserved && !drill.includes(b)),
+    ...current.filter(b => drill.includes(b)),
+    ...current.filter(b => b === reserved),
+    ...sorted.filter(isOldFormatBook),
+  ];
   const tier = store ? tierOf(store, skill, index) : 0;
   const open = tierUnits(skill, tier);
   const unitWord = skill === 'listening' ? 'Part' : 'Passage';
@@ -150,10 +157,19 @@ export default function Library({ index }: { index: TestIndexEntry[] }) {
                 {drill.includes(book) && (
                   <span className="rounded bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">Question-type drills (Skills)</span>
                 )}
+                {isOldFormatBook(book) && (
+                  <span className="rounded bg-sunk px-2 py-0.5 text-[11px] font-semibold text-ink-2">Older papers · extra practice</span>
+                )}
                 <span className="num ml-auto text-sm text-muted">
                   {done}/{all.length} {unitWord.toLowerCase()}s done
                 </span>
               </button>
+              {isOpen && isOldFormatBook(book) && (
+                <p className="mt-1 px-1 text-sm text-muted">
+                  From 2006–2013 papers. Same question types, but difficulty may not match today&apos;s exam, so these never appear in your suggested path and
+                  don&apos;t count toward tier unlocks or your band estimate.
+                </p>
+              )}
               {isOpen && (
                 <div className="card mt-1 mb-4 divide-y divide-line">
                   {tests.map(t => (

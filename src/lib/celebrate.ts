@@ -11,7 +11,8 @@ export type CelebrationKind =
   | 'daily_goal'
   | 'mistake_resolved'
   | 'lesson_done'
-  | 'tier_up';
+  | 'tier_up'
+  | 'gift';
 
 export interface CelebrationEvent {
   id: string;

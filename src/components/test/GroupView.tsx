@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Check, ChevronDown, X } from 'lucide-react';
 import type { Answers, Explanation, Group, Question, Skill } from '@/lib/types';
-import { parseTemplate, type Piece } from '@/lib/markup';
+import { md, parseTemplate, type Piece } from '@/lib/markup';
 import { correctDisplay, overLimit, shownAnswer, wordLimit } from '@/lib/scoring';
 import { mistakeKey } from '@/lib/store';
 import ReasonChips from '../ReasonChips';
@@ -24,6 +24,8 @@ interface Props {
   reasonFor?: { testId: string; skill: Skill }; // xem lại: cho gắn lý do sai ngay dưới lời giải
   wordGuard?: boolean; // luyện tập: nhắc khi gõ quá số từ đề cho phép
   onReplay?: (ex: Explanation) => void; // xem lại bài nghe: phát lại đúng đoạn dẫn chứng
+  onDictate?: (n: number, ex: Explanation) => void; // xem lại bài nghe: chép chính tả riêng câu này
+  hasClip?: (ex: Explanation) => boolean; // bài nghe: câu dẫn chứng có mốc thời gian để phát riêng không
 }
 
 const TFNG = ['TRUE', 'FALSE', 'NOT GIVEN'];
@@ -126,6 +128,8 @@ function ReviewLine({ g, q, p }: { g: Group; q: Question; p: Props }) {
   const [open, setOpen] = useState(!ok);
   const inFocus = !p.focus?.length || p.focus.includes(q.n);
   if (!inFocus) return null;
+  const ex = q.explain;
+  const clip = !!ex?.evidence && !!p.hasClip?.(ex);
   return (
     <div className="mt-2">
       <button
@@ -153,7 +157,9 @@ function ReviewLine({ g, q, p }: { g: Group; q: Question; p: Props }) {
           ex={q.explain}
           onLocate={q.explain?.evidence && p.onLocate ? () => p.onLocate!(q.explain!) : undefined}
           locateLabel={p.locateLabel}
-          onReplay={q.explain?.evidence && p.onReplay ? () => p.onReplay!(q.explain!) : undefined}
+          onReplay={clip && p.onReplay ? () => p.onReplay!(ex!) : undefined}
+          onDictate={clip && !ok && p.onDictate ? () => p.onDictate!(q.n, ex!) : undefined}
+          clipMissing={!!p.hasClip && !!ex?.evidence && !clip}
           context={{
             qNum: q.n,
             prompt: q.prompt || g.prompt || g.title,
@@ -187,7 +193,7 @@ function GapGroup(p: Props) {
   };
 
   const renderPiece = (piece: Piece, i: number) => {
-    if (typeof piece === 'string') return <span key={i}>{piece}</span>;
+    if (typeof piece === 'string') return <span key={i}>{md(piece)}</span>;
     const n = piece.gap;
     const v = (p.answers[n] as string) ?? '';
     const state = p.review ? (p.review.results[n] ? 'is-right' : 'is-wrong') : '';

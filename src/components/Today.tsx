@@ -26,9 +26,11 @@ import { CoachNoteCard } from './CoachNote';
 import { addDays, daysBetween, dayKey, dow } from '@/lib/dates';
 import { fmtBand } from '@/lib/band';
 import { LESSONS, lessonFor } from '@/lib/skills';
+import { useSeason } from '@/lib/useSeason';
 import { Flame } from './Flame';
 import { HedgehogMascot, MascotBadge, MascotDuo, MascotLoading } from './Mascots';
 import Onboarding from './Onboarding';
+import NoelCard from './season/NoelCard';
 
 function greeting() {
   const h = new Date().getHours();
@@ -39,6 +41,7 @@ function greeting() {
 
 export default function Today({ index }: { index: TestIndexEntry[] }) {
   const store = useStore();
+  const season = useSeason();
   useEffect(() => {
     if (store) applyFreezes();
     // Run once when store data is ready
@@ -203,7 +206,7 @@ export default function Today({ index }: { index: TestIndexEntry[] }) {
       <header className="flex flex-col-reverse gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm text-muted">
-            {greeting()}, {p.name}.
+            {season?.themed ? 'Merry Christmas' : greeting()}, {p.name}.
           </p>
           <h1 className="mt-1 font-serif text-[32px] leading-tight font-semibold sm:text-[38px]">
             {doneCount === tasks.length && tasks.length > 0
@@ -221,6 +224,8 @@ export default function Today({ index }: { index: TestIndexEntry[] }) {
         </div>
         <MascotDuo size={130} mood={duoMood} />
       </header>
+
+      {season && <NoelCard store={store} season={season} />}
 
       <CoachNoteCard />
 
