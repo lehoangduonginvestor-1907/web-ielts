@@ -205,11 +205,14 @@ function startSync() {
   if (started) return;
   started = true;
   void pull();
+  // Rời trang: trình duyệt báo pagehide (lúc này trang còn "visible") rồi tới visibilitychange, và các phòng cất nháp
+  // ngay trong hai sự kiện đó. Chỉ gửi khi đã "hidden", nghe trên window để chạy sau mọi chỗ cất nháp (nghe trên
+  // document): một lượt gửi, đủ nháp mới nhất. Tab đang ẩn sẵn mà bị đóng thì chỉ có pagehide, vẫn gửi.
   const flush = () => {
     if (document.visibilityState === 'hidden') void push(true);
   };
-  document.addEventListener('visibilitychange', flush);
-  window.addEventListener('pagehide', () => void push(true));
+  window.addEventListener('visibilitychange', flush);
+  window.addEventListener('pagehide', flush);
 }
 
 export function update(fn: (draft: Store) => void) {
