@@ -400,6 +400,8 @@ export interface SpeakingAttempt {
   feedback?: SpeakingFeedback;
   addedVocab?: boolean;
   addedMistakes?: boolean;
+  /** Câu sửa đã nói lại: khoá của câu (fixKey trong lib/sayAgain.ts) → lần nói gần nhất. Bản ghi âm chỉ nằm trên máy đã ghi. */
+  resaid?: Record<string, number>;
 }
 
 export interface GrammarMistake {

@@ -21,7 +21,8 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveAudioBlob(id: string, blob: Blob): Promise<void> {
+/** Trả về false khi trình duyệt không cất được (chặn IndexedDB, hết chỗ). */
+export async function saveAudioBlob(id: string, blob: Blob): Promise<boolean> {
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {
@@ -29,10 +30,12 @@ export async function saveAudioBlob(id: string, blob: Blob): Promise<void> {
       tx.objectStore(STORE).put(blob, id);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
     });
     db.close();
+    return true;
   } catch {
-    // Bỏ qua nếu trình duyệt chặn IndexedDB
+    return false;
   }
 }
 

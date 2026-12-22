@@ -634,6 +634,15 @@ export function updateSpeakingAttempt(id: string, fn: (a: SpeakingAttempt) => vo
   pushSoon();
 }
 
+/** Đánh dấu một câu sửa đã được nói lại. Không đẩy ngay (nói lại nhiều câu liền nhau): lần đồng bộ kế tiếp sẽ gửi. */
+export function markResaid(attemptId: string, key: string, at = Date.now()) {
+  if (!load().speakingAttempts?.some(a => a.id === attemptId)) return;
+  update(s => {
+    const a = s.speakingAttempts?.find(x => x.id === attemptId);
+    if (a) a.resaid = { ...a.resaid, [key]: Math.max(at, a.resaid?.[key] ?? 0) };
+  });
+}
+
 export function addGrammarMistakes(
   items: Omit<GrammarMistake, 'id' | 'addedAt' | 'step' | 'due' | 'resolved'>[],
 ): number {

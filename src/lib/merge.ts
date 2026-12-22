@@ -1,4 +1,4 @@
-import type { DayLog, Store } from './types';
+import type { DayLog, SpeakingAttempt, Store } from './types';
 import { rebuildMistakes } from './mistakes';
 import { MOCK_DRAFT_KEY } from './writingMock';
 
@@ -37,6 +37,18 @@ function mergeFreezes(x: Store, y: Store): number {
   const gifted = Object.entries(x.gifts ?? {}).reduce((n, [id, v]) => (y.gifts?.[id] ? n : n + v), 0);
   const used = x.frozenDays.filter(d => !y.frozenDays.includes(d)).length;
   return y.freezes + Math.max(0, gifted - used);
+}
+
+/** Buổi Speaking: bản `y` thắng như các bài khác, riêng dấu "đã nói lại" thì cộng dồn từ cả hai máy (giữ lần nói mới hơn). */
+function mergeSpeaking(x: SpeakingAttempt[], y: SpeakingAttempt[]): SpeakingAttempt[] {
+  const inX = new Map(x.map(a => [a.id, a]));
+  return byId(x, y)
+    .map(a => {
+      const other = inX.get(a.id)?.resaid;
+      if (!other || other === a.resaid) return a;
+      return { ...a, resaid: perKey(other, a.resaid ?? {}, (p, q) => Math.max(p ?? 0, q ?? 0)) };
+    })
+    .sort((a, b) => a.finishedAt - b.finishedAt);
 }
 
 export function mergeStores(x: Store, y: Store): Store {
@@ -91,7 +103,7 @@ export function mergeStores(x: Store, y: Store): Store {
     })),
     writingAttempts,
     writingDrafts,
-    speakingAttempts: byId(x.speakingAttempts ?? [], y.speakingAttempts ?? []).sort((a, b) => a.finishedAt - b.finishedAt),
+    speakingAttempts: mergeSpeaking(x.speakingAttempts ?? [], y.speakingAttempts ?? []),
     grammarMistakes: byId(x.grammarMistakes ?? [], y.grammarMistakes ?? []).sort((a, b) => b.addedAt - a.addedAt),
   };
 }
