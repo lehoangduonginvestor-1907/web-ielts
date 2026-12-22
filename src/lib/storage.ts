@@ -4,6 +4,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { get, put } from '@vercel/blob';
+import { withLock } from './lock';
 
 // Nơi cất đề (content/...) và tiến độ học (data/...).
 //  - Chạy trên máy: thư mục content/ và data/ cạnh mã nguồn.
@@ -40,10 +41,12 @@ export async function readText(key: string, fresh = false): Promise<string | nul
 export async function writeText(key: string, text: string): Promise<void> {
   if (!onBlob) {
     const p = localPath(key);
-    await fsp.mkdir(path.dirname(p), { recursive: true });
-    await fsp.writeFile(`${p}.tmp`, text, 'utf8');
-    await fsp.rename(`${p}.tmp`, p); // ghi xong mới thay file cũ, tránh file cụt khi mất điện
-    return;
+    // Hai lượt ghi cùng file dùng chung một file .tmp nên phải lần lượt
+    return withLock(`file:${key}`, async () => {
+      await fsp.mkdir(path.dirname(p), { recursive: true });
+      await fsp.writeFile(`${p}.tmp`, text, 'utf8');
+      await fsp.rename(`${p}.tmp`, p); // ghi xong mới thay file cũ, tránh file cụt khi mất điện
+    });
   }
   await put(key, text, { access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json', cacheControlMaxAge: 60 });
 }
