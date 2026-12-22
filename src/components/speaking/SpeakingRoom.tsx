@@ -46,6 +46,7 @@ import {
   updateSpeakingAttempt,
   useStore,
 } from '@/lib/store';
+import { useStudyTimer } from '@/lib/hooks';
 import { geminiHeaders } from '@/lib/geminiKey';
 import { readGradeResponse } from '@/lib/gradeClient';
 import { buildSpeakingManualPrompt } from '@/lib/manualGrade';
@@ -372,21 +373,20 @@ export default function SpeakingRoom({ topic, attemptId }: { topic: SpeakingTopi
   // Total session timer
   useEffect(() => {
     if (phase !== 'live') return;
-    let unlogged = 0;
     const id = setInterval(() => {
       secondsRef.current += 1;
       setSeconds(secondsRef.current);
-      unlogged++;
-      if (unlogged >= 20) {
-        logSeconds(unlogged);
-        unlogged = 0;
-      }
     }, 1000);
-    return () => {
-      clearInterval(id);
-      if (unlogged > 0) logSeconds(unlogged);
-    };
+    return () => clearInterval(id);
   }, [phase]);
+
+  // Phút học trong ngày: giám khảo hoặc người học đang nói thì tính là đang học dù không chạm vào máy.
+  // Buổi nói bị bỏ quên (không ai nói gì) thì ngừng đếm như mọi phòng khác.
+  const inConversation = useCallback(
+    () => activeSourcesRef.current.length > 0 || Date.now() - lastVoiceAtRef.current < 2000,
+    [],
+  );
+  useStudyTimer(phase === 'live', logSeconds, inConversation);
 
   // Part 2 60s prep & 120s speaking timers
   useEffect(() => {

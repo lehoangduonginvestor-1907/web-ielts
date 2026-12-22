@@ -9,7 +9,7 @@ import { expandFocus, gradeGroups, isFilled } from '@/lib/scoring';
 import { draftKey, getStore, logSeconds, recordAttempt, update, useStore } from '@/lib/store';
 import { tierOf, tierUnits } from '@/lib/progress';
 import { emitCelebration } from '@/lib/celebrate';
-import { usePref } from '@/lib/hooks';
+import { usePref, useStudyTimer } from '@/lib/hooks';
 import { fmtClock } from '@/lib/dates';
 import { lessonFor, type LessonDef } from '@/lib/skills';
 import { SealMascot } from '../Mascots';
@@ -123,7 +123,6 @@ export default function TestRoom(props: RoomProps) {
     return hasTiming(part.script) ? startBefore(part.script, part.groups, Math.min(...focus)) : undefined;
   }, [isReading, focus, units]);
   const pendingPlay = useRef(false);
-  const unloggedSeconds = useRef(0);
 
   const changeFont = (d: number) => setFontPref(String(Math.min(22, Math.max(14, fontSize + d))));
 
@@ -160,7 +159,7 @@ export default function TestRoom(props: RoomProps) {
   // ---------- Đồng hồ ----------
   const limit = mode === 'exam' && isReading && !untimed ? units.length * 20 * 60 : null;
   // Thi thử: đồng hồ chạy theo giờ thực, kể cả khi chuyển tab hay máy ngủ (như trong phòng thi).
-  // Luyện tập: chỉ đếm lúc đang mở trang. Thời gian học trong ngày luôn chỉ đếm lúc đang mở trang.
+  // Luyện tập: chỉ đếm lúc đang mở trang. Phút học trong ngày đếm riêng (useStudyTimer bên dưới).
   const clock = useRef<{ at: number; from: number } | null>(null);
   useEffect(() => {
     if (phase !== 'doing') return;
@@ -174,30 +173,11 @@ export default function TestRoom(props: RoomProps) {
       } else if (!document.hidden) {
         setSeconds(s => s + 1);
       }
-      if (document.hidden) return;
-      unloggedSeconds.current += 1;
-      if (unloggedSeconds.current >= 30) {
-        logSeconds(unloggedSeconds.current);
-        unloggedSeconds.current = 0;
-      }
     }, 1000);
     return () => clearInterval(id);
   }, [phase, mode, untimed]);
 
-  // Ghi nốt thời gian khi rời trang
-  useEffect(() => {
-    const flush = () => {
-      if (unloggedSeconds.current > 0) {
-        logSeconds(unloggedSeconds.current);
-        unloggedSeconds.current = 0;
-      }
-    };
-    window.addEventListener('pagehide', flush);
-    return () => {
-      window.removeEventListener('pagehide', flush);
-      flush();
-    };
-  }, []);
+  useStudyTimer(phase === 'doing', logSeconds);
 
   // Lưu nháp: mọi thay đổi (câu trả lời, cờ, phần đang làm, đồng hồ, vị trí audio) được ghi sau 0,4 giây,
   // và ghi ngay khi rời trang/chuyển tab để tắt máy giữa chừng cũng không mất gì.
@@ -239,10 +219,6 @@ export default function TestRoom(props: RoomProps) {
   const submit = useCallback(() => {
     setConfirm(null);
     latestDraft.current = null; // đã nộp: không ghi lại bản nháp khi rời trang
-    if (unloggedSeconds.current > 0) {
-      logSeconds(unloggedSeconds.current);
-      unloggedSeconds.current = 0;
-    }
     const graded = gradeGroups(allGroups, answers, focus);
     const blank = qNums.filter(n => !isAnswered(allGroups, answers, n));
     const attempt: Attempt = {
