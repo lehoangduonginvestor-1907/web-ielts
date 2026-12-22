@@ -46,6 +46,10 @@ import { FixChecklist, RevisedLink, RevisionCompare } from './RevisionPanel';
 type Phase = 'intro' | 'writing' | 'review';
 
 const countWords = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+const paragraphs = (s: string) => {
+  const n = s.split(/\n\s*\n/).filter(Boolean).length;
+  return `${n} ${n === 1 ? 'paragraph' : 'paragraphs'}`;
+};
 
 const CRITERION_NAME: Record<'task' | 'cc' | 'lr' | 'gra', string> = {
   task: 'Task',
@@ -455,7 +459,7 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
         </Link>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{prompt.title}</div>
-          <div className="text-xs text-muted">
+          <div className="truncate text-xs text-muted">
             {prompt.task === 'task1' ? 'Task 1' : 'Task 2'} · {prompt.categoryLabel} ·{' '}
             {phase === 'review'
               ? 'Review & Band Score'
@@ -659,7 +663,7 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
               ) : (
                 <div className="card p-4 sm:p-5">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                    <span>Essay editor · {combinedText.split(/\n\s*\n/).filter(Boolean).length} paragraphs</span>
+                    <span>Essay editor · {paragraphs(combinedText)}</span>
                     {mode !== 'exam' && wc >= 10 && (
                       <button
                         type="button"
@@ -711,7 +715,7 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
               )}
 
               {attempt?.revisionOf && (
-                <RevisionCompare key={attempt.id} attempt={attempt} parent={parentOf(attempt)} version={versionOf(attempt, allW)} promptId={prompt.id} />
+                <RevisionCompare key={`revision-${attempt.id}`} attempt={attempt} parent={parentOf(attempt)} version={versionOf(attempt, allW)} promptId={prompt.id} />
               )}
               {latestChild && <RevisedLink child={latestChild} version={versionOf(latestChild, allW)} promptId={prompt.id} />}
               {attempt?.mockId && (
@@ -737,7 +741,7 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
                           {attempt.wordCount} words · {fmtDuration(attempt.seconds)}
                         </p>
                       </div>
-                      <div className="grid flex-1 grid-cols-2 gap-2.5 sm:grid-cols-4">
+                      <div className="grid flex-[1_1_18rem] grid-cols-2 gap-2.5 sm:grid-cols-4">
                         {[
                           [prompt.task === 'task1' ? 'Task Ach.' : 'Task Resp.', fb.scores.task],
                           ['Coherence', fb.scores.cc],

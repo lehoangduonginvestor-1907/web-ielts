@@ -91,13 +91,13 @@ export function RevisionCompare({ attempt, parent, version, promptId }: { attemp
       </div>
 
       {a && (
-        <div className="grid grid-cols-5 gap-2 px-5 pb-4 sm:px-6">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-2 px-5 pb-4 sm:px-6">
           {crit.map(([label, k]) => {
             const d = b ? b[k] - a[k] : null;
             return (
-              <div key={k} className="rounded-lg border border-line bg-paper/70 p-2 text-center">
+              <div key={k} className="rounded-lg border border-line bg-paper/70 px-1 py-2 text-center">
                 <div className="text-[10.5px] font-medium text-muted">{label}</div>
-                <div className="num mt-0.5 font-serif text-[15px] font-bold text-ink">
+                <div className="num mt-0.5 font-serif text-[15px] font-bold whitespace-nowrap text-ink">
                   {fmtBand(a[k])}
                   {b && (
                     <>

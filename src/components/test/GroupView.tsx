@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Check, ChevronDown, X } from 'lucide-react';
 import type { Answers, Explanation, Group, Question, Skill } from '@/lib/types';
-import { parseTemplate, type Piece } from '@/lib/markup';
+import { md, parseTemplate, type Piece } from '@/lib/markup';
 import { correctDisplay, overLimit, shownAnswer, wordLimit } from '@/lib/scoring';
 import { mistakeKey } from '@/lib/store';
 import ReasonChips from '../ReasonChips';
@@ -193,7 +193,7 @@ function GapGroup(p: Props) {
   };
 
   const renderPiece = (piece: Piece, i: number) => {
-    if (typeof piece === 'string') return <span key={i}>{piece}</span>;
+    if (typeof piece === 'string') return <span key={i}>{md(piece)}</span>;
     const n = piece.gap;
     const v = (p.answers[n] as string) ?? '';
     const state = p.review ? (p.review.results[n] ? 'is-right' : 'is-wrong') : '';

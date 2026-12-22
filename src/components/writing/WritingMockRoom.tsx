@@ -15,6 +15,10 @@ import { MascotLoading, SealMascot } from '../Mascots';
 type Phase = 'intro' | 'writing' | 'done';
 
 const countWords = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+const paragraphs = (s: string) => {
+  const n = s.split(/\n\s*\n/).filter(Boolean).length;
+  return `${n} ${n === 1 ? 'paragraph' : 'paragraphs'}`;
+};
 const TASK_LABEL: Record<WritingTaskType, string> = { task1: 'Task 1', task2: 'Task 2' };
 
 export default function WritingMockRoom({ mockId }: { mockId?: string }) {
@@ -494,7 +498,7 @@ export default function WritingMockRoom({ mockId }: { mockId?: string }) {
         <section className="scroll-thin min-h-0 overflow-y-auto p-5 sm:p-7">
           <div className="card mx-auto max-w-2xl p-4 sm:p-5">
             <div className="mb-2 text-xs text-muted">
-              {TASK_LABEL[tab]} · {text.split(/\n\s*\n/).filter(Boolean).length} paragraphs
+              {TASK_LABEL[tab]} · {paragraphs(text)}
             </div>
             <textarea
               key={tab}
