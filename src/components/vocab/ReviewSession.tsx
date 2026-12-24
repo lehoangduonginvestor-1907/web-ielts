@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, Flame as FlameIcon, Lightbulb, Sparkles, Volume2, Zap } from 'lucide-react';
 import type { Word } from '@/lib/types';
 import { getStore, logCards, logSeconds, update } from '@/lib/store';
@@ -97,18 +98,19 @@ export default function ReviewSession() {
   return useMounted() ? <Session /> : <div className="h-96" />;
 }
 
-function readMode(): { quick: boolean; extra: boolean } {
-  if (typeof window === 'undefined') return { quick: false, extra: false };
-  const sp = new URLSearchParams(window.location.search);
-  return { quick: sp.get('quick') === '1', extra: sp.get('extra') === '1' };
+// Lấy từ useSearchParams, không đọc window.location: khi bấm link trong app, trang này vẽ lần đầu trước khi địa chỉ kịp đổi
+function readMode(sp: { get(name: string): string | null }): { quick: boolean; extra: boolean; limit?: number } {
+  return { quick: sp.get('quick') === '1', extra: sp.get('extra') === '1', limit: Math.floor(Number(sp.get('limit'))) || undefined };
 }
 
 function Session() {
-  const [{ quick, extra }] = useState(readMode);
+  const params = useSearchParams();
+  const [{ quick, extra, limit }] = useState(() => readMode(params));
   const [queue, setQueue] = useState<Word[]>(() => {
     const plan = todayVocabQueue(getStore(), Date.now(), {
       quick,
       extraNew: extra ? 10 : undefined,
+      maxTotal: limit && limit > 0 ? limit : undefined, // phần của kế hoạch hôm nay
     });
     return plan.queue;
   });

@@ -15,7 +15,7 @@ npm run dev -- -p 3100   # http://localhost:3100
 
 ## Tính năng
 
-- **Hôm nay** (`/`): việc trong ngày (ôn thẻ đến hạn, một phần Listening, một bài Reading, làm lại câu sai), vòng mục tiêu phút, chuỗi 7 ngày, band ước tính, dạng câu hay sai.
+- **Hôm nay** (`/`): kế hoạch vừa số phút mục tiêu (kỹ năng lâu chưa luyện nhất và một việc ngắn; từ 45 phút thêm kỹ năng thứ hai nếu còn chỗ), việc khác để tuỳ chọn hoặc đổi. Việc ngắn thay phiên giữa thẻ từ, lỗi sai và dạng câu yếu nhất. Lần học gần nhất cách đây từ 3 ngày thì chỉ giao một việc tối đa 10 phút, hai ngày học kế tiếp tăng lên khoảng 50% rồi 75% mục tiêu (`src/lib/dayPlan.ts`). Kèm theo vòng mục tiêu phút, chuỗi 7 ngày, band ước tính, dạng câu hay sai và dạng đang tiến bộ. Band cao nhất mới, dạng câu tăng từ 20 điểm phần trăm (15 câu gần nhất so với 15 câu trước) và cột mốc mới đều có thông báo chúc mừng (`src/lib/wins.ts`).
 - **Luyện đề** (`/practice`): theo cuốn / đề / phần. Lộ trình bậc thang cho người mới: Listening Part 1–2 và Reading Passage 1 trước; đạt trung bình 70% (3–5 lần gần nhất) thì mở phần khó hơn.
 - **Phòng thi** (`/test/[id]/[listening|reading]?p=1,2`): chế độ luyện tập (tua, chỉnh tốc độ, không giờ) hoặc thi thử (audio chạy một lần và tự chuyển phần; Reading 20 phút/bài, hết giờ tự nộp). Tô sáng, lưu từ kèm câu ngữ cảnh, đánh dấu câu, lưu nháp tự động.
 - **Xem lại**: điểm, band, độ chính xác theo dạng câu; mỗi câu có lời giải và nút "Xem trong bài" tô xanh câu dẫn chứng.

@@ -1,16 +1,15 @@
 import { timingSafeEqual } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
+import { isActive } from '@/lib/activity';
 import { authEnabled } from '@/lib/auth';
 import { addDays } from '@/lib/dates';
+import { paceOf } from '@/lib/dayPlan';
 import { loadProgress } from '@/lib/progressFile';
 import { pushConfigured, sendPush } from '@/lib/push';
 import { buildReviewQueue, NEW_CARD_DAILY_CAP } from '@/lib/srs';
-import type { DayLog, Store } from '@/lib/types';
+import type { Store } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
-
-const isActive = (d?: DayLog) =>
-  !!d && (d.units >= 1 || (d.drills ?? 0) >= 1 || (d.lessons ?? 0) >= 1 || d.cards >= 10 || d.seconds >= 600);
 
 function localDayKey(nowMs: number, tzOffsetHours: number): string {
   const shifted = new Date(nowMs + tzOffsetHours * 3600_000);
@@ -83,8 +82,11 @@ export async function GET(req: NextRequest) {
   const totalMistakes = rlMistakes + gMistakes;
 
   const name = profile.name;
-  const headline =
-    streak > 0
+  // Vừa nghỉ vài ngày: lời nhắc nhẹ, không kể ra số việc đang tồn
+  const { comeback } = paceOf(store, today);
+  const headline = comeback
+    ? `🐾 ${name}, your IELTS practice is here whenever you’re ready.`
+    : streak > 0
       ? `🔥 ${name}, keep your ${streak}-day IELTS streak alive!`
       : `🐾 ${name}, ready for a quick 10-minute IELTS session?`;
 
@@ -92,8 +94,12 @@ export async function GET(req: NextRequest) {
   const pending: string[] = [];
   if (vocabDue > 0) pending.push(`${vocabDue} flashcards`);
   if (totalMistakes > 0) pending.push(`${totalMistakes} mistakes`);
-  if (pending.length) lines.push(`Due today: ${pending.join(' · ')}`);
-  lines.push('Low energy? A 3-minute 10-card warm-up is enough to light today’s flame.');
+  const comebackLine = 'One small task, 10 minutes at most. There’s nothing to catch up on.';
+  if (comeback) lines.push(comebackLine);
+  else {
+    if (pending.length) lines.push(`Due today: ${pending.join(' · ')}`);
+    lines.push('Low energy? A 3-minute 10-card warm-up is enough to light today’s flame.');
+  }
   if (process.env.APP_URL) lines.push(process.env.APP_URL);
   const message = lines.join('\n');
 
@@ -141,9 +147,9 @@ export async function GET(req: NextRequest) {
   // Thông báo đẩy tới các máy đã bật trong Nhật ký → Cài đặt. Cùng tag với nhắc trong tab nên không hiện trùng.
   if (pushConfigured()) {
     try {
-      const body = [pending.length ? `Due today: ${pending.join(' · ')}.` : '', 'A 10-card warm-up is enough to light today’s flame.']
-        .filter(Boolean)
-        .join(' ');
+      const body = comeback
+        ? comebackLine
+        : [pending.length ? `Due today: ${pending.join(' · ')}.` : '', 'A 10-card warm-up is enough to light today’s flame.'].filter(Boolean).join(' ');
       const r = await sendPush({ title: headline, body, url: '/', tag: `sealielts-reminder-${today}` });
       if (r.sent) delivered.push(`push:${r.sent}`);
       errors.push(...r.errors);

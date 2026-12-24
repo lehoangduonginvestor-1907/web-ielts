@@ -2,7 +2,7 @@ import type { Attempt, Skill, SpeakingTopic, Store, TestIndexEntry, UnitIndex, W
 import { bandFor } from './band';
 import { addDays, dayKey } from './dates';
 import { isActive } from './store';
-import { drillBooks, type DrillGroup } from './skills';
+import { drillBooks, lessonFor, type DrillGroup, type LessonDef } from './skills';
 import { buildReviewQueue, NEW_CARD_DAILY_CAP, type ReviewQueueResult } from './srs';
 import { WRITING_PROMPTS } from './writingPrompts';
 import { SPEAKING_TOPICS } from './speakingTopics';
@@ -72,6 +72,42 @@ export function typeStats(s: Store, skill?: Skill) {
     }
   }
   return [...map.values()].sort((x, y) => x.ok / x.all - y.ok / y.all);
+}
+
+/** Kết quả từng câu theo dạng, xếp theo thời gian (cũ trước). */
+export function typeHistory(s: Store, since = 0) {
+  const map = new Map<string, { skill: Skill; type: string; results: boolean[] }>();
+  for (const a of statAttempts(s).sort((x, y) => x.finishedAt - y.finishedAt)) {
+    if (a.finishedAt < since) continue;
+    for (const [n, ok] of Object.entries(a.results)) {
+      const type = a.types[Number(n)];
+      if (!type) continue;
+      const key = `${a.skill}:${type}`;
+      const v = map.get(key) ?? { skill: a.skill, type, results: [] };
+      v.results.push(ok);
+      map.set(key, v);
+    }
+  }
+  return [...map.values()];
+}
+
+/** Số câu gần nhất của một dạng dùng để nói về phong độ hiện tại. */
+export const RECENT_QUESTIONS = 15;
+
+/**
+ * Dạng câu đang yếu nhất có bài dạy: dưới 70% trong 15 câu gần nhất (ít nhất 5 câu, trong 60 ngày).
+ * Chỉ xét câu gần nhất để dạng vừa tiến bộ không còn bị coi là yếu; tính tới hết hôm qua để gợi ý đứng yên trong ngày.
+ */
+export function weakestType(s: Store, today = dayKey()): { type: string; pct: number; lesson: LessonDef } | null {
+  const before = { ...s, attempts: s.attempts.filter(a => dayKey(a.finishedAt) < today) };
+  let low: { type: string; share: number; lesson: LessonDef } | null = null;
+  for (const { skill, type, results } of typeHistory(before, Date.now() - 60 * 86400000)) {
+    const recent = results.slice(-RECENT_QUESTIONS);
+    const share = recent.filter(Boolean).length / recent.length;
+    const lesson = lessonFor(skill, type);
+    if (lesson && recent.length >= 5 && share < 0.7 && (!low || share < low.share)) low = { type, share, lesson };
+  }
+  return low && { type: low.type, pct: Math.round(low.share * 100), lesson: low.lesson };
 }
 
 // ---------- Lộ trình bậc thang cho người mới (band 5.0–5.5) ----------
@@ -216,11 +252,11 @@ export function dueWords(s: Store) {
 export function todayVocabQueue(
   s: Store,
   now = Date.now(),
-  opts: { quick?: boolean; extraNew?: number } = {},
+  opts: { quick?: boolean; extraNew?: number; maxTotal?: number } = {},
 ): ReviewQueueResult {
   const usedNew = s.days[dayKey(now)]?.newCards ?? 0;
   const remainingNew = opts.extraNew !== undefined ? opts.extraNew : Math.max(0, NEW_CARD_DAILY_CAP - usedNew);
-  return buildReviewQueue(s.words, { now, maxNew: remainingNew, quick: opts.quick });
+  return buildReviewQueue(s.words, { now, maxNew: remainingNew, quick: opts.quick, maxTotal: opts.maxTotal });
 }
 
 // Số ngày học trong 7 ngày gần nhất

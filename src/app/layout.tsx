@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Be_Vietnam_Pro, Literata } from 'next/font/google';
 import CelebrationToast from '@/components/CelebrationToast';
+import ProgressWins from '@/components/ProgressWins';
 import ReminderManager from '@/components/ReminderManager';
 import './globals.css';
 
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="antialiased">
         {children}
         <CelebrationToast />
+        <ProgressWins />
         <ReminderManager />
       </body>
     </html>
