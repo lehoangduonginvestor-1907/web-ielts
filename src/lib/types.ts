@@ -323,10 +323,14 @@ export type SpeakingPartNum = 1 | 2 | 3;
 
 export type SpeakingMode = 'part1' | 'part2' | 'part3' | 'full';
 
+/** Thẻ Part 2 hỏi về cái gì; mỗi loại có cách kể khác nhau. */
+export type CueType = 'person' | 'place' | 'thing' | 'experience' | 'activity';
+
 export interface SpeakingTopic {
   id: string;
   title: string;
   themeVi: string;
+  cueType: CueType;
   book?: number;
   test?: number;
   part1: { topic: string; questions: string[] };
