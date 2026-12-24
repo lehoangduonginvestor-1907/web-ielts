@@ -1,9 +1,13 @@
 import { currentRole } from '@/lib/session';
-import { MANUAL_GRADE_LABEL } from '@/lib/manualGrade';
-import { extractJson, missingBands } from '@/lib/gradeGuard';
+import { autoGrade, AutoGradeError } from '@/lib/autoGrade';
+import { buildWritingManualPrompt, MANUAL_GRADE_LABEL } from '@/lib/manualGrade';
+import { dedupeGrade, extractJson, hashKey, missingBands, parseGrade } from '@/lib/gradeGuard';
 import { normalizeForMatch, overallBand, wholeBand } from '@/lib/ieltsRubric';
 import { findWritingPrompt } from '@/lib/writingPrompts';
 import type { WritingFeedback, WritingPrompt, WritingSentenceFix } from '@/lib/types';
+
+// Chấm tự động có thể mất vài phút khi model quá tải
+export const maxDuration = 300;
 
 type Crit = 'task' | 'cc' | 'lr' | 'gra';
 
@@ -101,13 +105,15 @@ function finalizeWritingGrade(
 }
 
 const WRITING_CRITERIA = ['task', 'cc', 'lr', 'gra'] as const;
+/** Khoảng 3.000 từ, gấp nhiều lần một bài Task 2. */
+const MAX_ESSAY_CHARS = 20_000;
 
 export async function POST(req: Request) {
   if ((await currentRole()) !== 'learner') {
     return new Response('Unauthorized', { status: 401 });
   }
 
-  let body: { promptId?: string; prompt?: { id?: string }; essay?: string; attemptId?: string; manualJson?: string };
+  let body: { promptId?: string; prompt?: { id?: string }; essay?: string; attemptId?: string; manualJson?: string; auto?: boolean };
   try {
     body = await req.json();
   } catch {
@@ -124,7 +130,27 @@ export async function POST(req: Request) {
 
   const wordCount = essay.split(/\s+/).filter(Boolean).length;
 
-  // Kết quả người học dán từ Gemini (thanh Gemini của Chrome / gemini.google.com); app không tự gọi model nào
+  // Chấm bằng một nút: app tự gọi Gemini
+  if (body.auto) {
+    if (essay.length > MAX_ESSAY_CHARS) return Response.json({ error: 'This essay is too long to grade automatically.' }, { status: 400 });
+    try {
+      // Mã bài để trống trong khoá: cùng đề, cùng bài viết thì dùng lại kết quả vừa chấm
+      const { data, label } = await dedupeGrade(hashKey('writing', prompt.id, essay), () =>
+        autoGrade({
+          kind: 'writing',
+          prompt: buildWritingManualPrompt({ prompt, essay, attemptId: 'auto' }),
+          browserKey: req.headers.get('x-gemini-key') ?? undefined,
+          parse: text => parseGrade<RawWritingGrade>(text, raw => missingBands(raw.assessment, WRITING_CRITERIA)),
+        }),
+      );
+      return Response.json({ feedback: finalizeWritingGrade(data, prompt, essay, wordCount, label), model: label });
+    } catch (e) {
+      if (!(e instanceof AutoGradeError)) console.error('[grade] writing', e);
+      return Response.json({ error: e instanceof AutoGradeError ? e.message : 'Automatic grading failed. Your essay is saved.' }, { status: 503 });
+    }
+  }
+
+  // Kết quả người học dán từ Gemini (thanh Gemini của Chrome / gemini.google.com)
   if (typeof body.manualJson === 'string') {
     const cleaned = extractJson(body.manualJson);
     let raw: RawWritingGrade | null = null;

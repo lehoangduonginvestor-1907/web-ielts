@@ -235,7 +235,7 @@ export default function WritingMockRoom({ mockId }: { mockId?: string }) {
                     ? 'Task 2 counts twice as much as Task 1, as in the real test.'
                     : !a1 || !a2
                       ? 'Only one task was submitted, so there’s no combined Writing band for this test. Open the task below for its own report.'
-                      : 'Each task has its own report. Open one, grade it with Gemini as usual, then come back here for the combined Writing band.'}
+                      : 'Each task has its own report. Open one, grade it, then come back here for the combined Writing band.'}
                 </p>
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
                   {([

@@ -255,6 +255,19 @@ ${draftText.trim()}
 """`;
 }
 
+/** Phần của một buổi nói mà người chấm cần biết (không gồm lời thoại: Speaking chấm bằng cách nghe). */
+export type SpeakingSession = Pick<SpeakingAttempt, 'id' | 'mode' | 'parts' | 'seconds' | 'recordingKind' | 'timeline'> & { typedAnswers: number };
+
+export const speakingSession = (a: SpeakingAttempt): SpeakingSession => ({
+  id: a.id,
+  mode: a.mode,
+  parts: a.parts,
+  seconds: a.seconds,
+  recordingKind: a.recordingKind ?? 'candidate',
+  timeline: a.timeline ?? [],
+  typedAnswers: a.transcript.filter(t => t.role === 'candidate' && t.typed).length,
+});
+
 /**
  * Tạo lời nhắc chấm Speaking hoàn chỉnh kèm timeline & danh sách câu hỏi,
  * dùng khi người học tải file ghi âm lên Gemini AI Pro / gemini.google.com.
@@ -264,12 +277,12 @@ export function buildSpeakingManualPrompt({
   attempt,
 }: {
   topic: SpeakingTopic;
-  attempt: SpeakingAttempt;
+  attempt: SpeakingSession;
 }): string {
   const parts = attempt.parts?.length ? attempt.parts : [1, 2, 3];
   const recordingKind = attempt.recordingKind ?? 'candidate';
   const timeline = (attempt.timeline ?? []).filter(m => m && typeof m.t === 'number' && m.event in TIMELINE_LABEL);
-  const typedAnswers = attempt.transcript.filter(t => t.role === 'candidate' && t.typed).length;
+  const { typedAnswers } = attempt;
   const timelineText = timeline.length
     ? timeline.map(m => `- [${fmtTs(m.t)}] ${TIMELINE_LABEL[m.event]}`).join('\n')
     : '- (no timeline available; infer the parts from the examiner questions)';

@@ -48,7 +48,7 @@ import {
 import { useStudyTimer } from '@/lib/hooks';
 import { geminiHeaders } from '@/lib/geminiKey';
 import { readGradeResponse } from '@/lib/gradeClient';
-import { buildSpeakingManualPrompt } from '@/lib/manualGrade';
+import { buildSpeakingManualPrompt, speakingSession } from '@/lib/manualGrade';
 import { speakingTierOf } from '@/lib/progress';
 import { fmtBand } from '@/lib/band';
 import { fmtClock, fmtDuration } from '@/lib/dates';
@@ -479,6 +479,23 @@ export default function SpeakingRoom({ topic, attemptId }: { topic: SpeakingTopi
         }),
       });
       const data = await readGradeResponse<{ feedback?: SpeakingFeedback; error?: string }>(res, 'Could not read this result.');
+      updateSpeakingAttempt(attempt.id, a => {
+        a.feedback = data.feedback;
+      });
+    },
+    [topic.id],
+  );
+
+  /** Chấm bằng một nút: gửi bản ghi lên máy chủ để Gemini nghe. */
+  const gradeAutomatically = useCallback(
+    async (attempt: SpeakingAttempt) => {
+      const audio = await getAudioBlob(attempt.id);
+      if (!audio) throw new Error('The recording of this session is not in this browser, so it cannot be graded here.');
+      const form = new FormData();
+      form.append('meta', JSON.stringify({ topicId: topic.id, ...speakingSession(attempt) }));
+      form.append('audio', audio);
+      const res = await fetch('/api/speaking/grade', { method: 'POST', headers: geminiHeaders(), body: form });
+      const data = await readGradeResponse<{ feedback?: SpeakingFeedback; error?: string }>(res, 'Automatic grading failed. Your session is saved.');
       updateSpeakingAttempt(attempt.id, a => {
         a.feedback = data.feedback;
       });
@@ -952,7 +969,7 @@ export default function SpeakingRoom({ topic, attemptId }: { topic: SpeakingTopi
                 )}
               </button>
               <span className="text-xs text-muted">
-                Headphones recommended. The full session is recorded so you can have it graded by Gemini in Chrome afterwards — typed answers are for practice only and are not graded.
+                Headphones recommended. The full session is recorded so Gemini can grade it afterwards — typed answers are for practice only and are not graded.
               </span>
             </div>
 
@@ -1238,7 +1255,7 @@ export default function SpeakingRoom({ topic, attemptId }: { topic: SpeakingTopi
         </Link>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{topic.title}</div>
-          <div className="text-xs text-muted">
+          <div className="truncate text-xs text-muted">
             Speaking Session Review · {fmtDuration(attempt.seconds)} · Session ID:{' '}
             <code className="rounded bg-sunk px-1 py-0.5">{attempt.id}</code>
           </div>
@@ -1269,7 +1286,7 @@ export default function SpeakingRoom({ topic, attemptId }: { topic: SpeakingTopi
                 <span className="text-[11px] text-muted">Tap a timestamp in the report to jump here</span>
               </div>
               <p className="mt-1.5 text-xs text-muted">
-                This is the audio you upload to Gemini for grading (see the steps on the right).
+                This is the audio Gemini listens to when it grades your session.
               </p>
             </div>
           )}
@@ -1309,8 +1326,9 @@ export default function SpeakingRoom({ topic, attemptId }: { topic: SpeakingTopi
               kind="speaking"
               attemptId={attempt.id}
               graded={!!fb}
-              getPrompt={() => buildSpeakingManualPrompt({ topic, attempt })}
+              getPrompt={() => buildSpeakingManualPrompt({ topic, attempt: speakingSession(attempt) })}
               recording={{ url: recordingUrl, missing: recordingMissing, fileName: `speaking-${attempt.id}.${recordingExt}` }}
+              onAuto={() => gradeAutomatically(attempt)}
               onSubmit={json => gradeFromGemini(attempt, json)}
             />
           ) : (

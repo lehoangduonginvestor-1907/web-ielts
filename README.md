@@ -36,17 +36,19 @@ Dữ liệu học nằm trong `localStorage` của trình duyệt (khoá `ielts.
 
 ## Chấm Writing và Speaking
 
-App **không tự gọi model AI nào để chấm**. Người học chấm bằng Gemini của chính mình trong thanh Gemini bên cạnh Chrome (nút ✦ góc trên bên phải, hoặc gemini.google.com), theo hướng dẫn từng bước hiện ngay dưới bài làm (`src/components/GeminiGradeGuide.tsx`):
+Người học bấm **Grade now** dưới bài làm; máy chủ tự gọi Gemini (`src/lib/autoGrade.ts`) và thử lần lượt:
 
-1. *(Speaking)* Tải bản ghi âm về máy.
-2. Copy prompt chấm: đề, dữ liệu biểu đồ đã kiểm, bài làm, thang mô tả band của IELTS và mã bài.
-3. Trong thanh Gemini: mở cuộc trò chuyện mới, chọn **4 Neon** (*Deeper analysis*), *(Speaking: + → Upload files)*, dán prompt và gửi.
-4. Bấm biểu tượng copy trên khối JSON mà Gemini trả về.
-5. Quay lại trang bài làm, nhấn Ctrl+V ở bất kỳ đâu: máy chủ (`/api/{writing,speaking}/grade`) kiểm tra JSON (đủ điểm bốn tiêu chí, đúng mã bài), áp các mức trần của IELTS (thiếu overview, sai dữ liệu, viết gạch đầu dòng…) rồi tính band.
+1. **Gemini 4 Neon** bằng khoá trả phí `GEMINI_GRADE_KEY`, khi ngân sách tháng còn đủ (`GRADE_BUDGET_USD`, mặc định 2 USD).
+2. **Gemini 4 Helium**, rồi **Gemini 4 Hydrogen**, bằng khoá miễn phí `GEMINI_API_KEY`. Cả hai quá tải thì chờ rồi hỏi lại, tối đa hai lần; cả lượt chấm không quá 4 phút 40 giây.
+3. Vẫn không được thì trang bài làm mở phần **chấm tay**.
 
-Lý do: khi thử (21/11/2026), chấm qua API rất bất ổn (Gemini quá tải, model miễn phí chấm lỏng tay), còn Gemini 4 Neon trong tài khoản Google AI Pro chấm kỹ hơn và không tốn quota API. Trang bài làm có mục *Something went wrong?* với các câu trả lời mẫu để gửi lại cho Gemini khi nó trả sai định dạng.
-
-`GEMINI_API_KEY` chỉ còn dùng cho giám khảo Speaking nói chuyện trực tiếp (Gemini Live); tên model đổi được bằng `GEMINI_LIVE_MODEL` / `GEMINI_LIVE_FAST_MODEL`.
+- Trang kết quả ghi rõ model nào đã chấm. Các model có thể cho điểm hơi lệch nhau.
+- Gói miễn phí cho 20 lượt mỗi model mỗi ngày, và lượt bị báo quá tải cũng bị trừ (thử 24/12/2026).
+- Một bài Writing đo được khoảng 2.750 token vào và 14.400 token ra (Helium, 24/12/2026). Tính theo giá Neon là chừng 0,22 USD, nên 2 USD chấm được khoảng 8 bài (app ngừng khi số còn lại không đủ cho lượt đắt nhất có thể).
+- **Ngân sách:** trước mỗi lượt trả phí, app giữ chỗ số tiền tối đa lượt đó có thể tốn, chấm xong mới sửa lại theo số token thật, nên không vượt mức. Sổ nằm ở `data/grade-usage.json` (hoặc trên Blob); số đã tiêu hiện ở *Journal → Settings*. Không đọc được sổ thì app không dùng khoá trả phí. Khi Google đổi giá, sửa bảng giá trong `src/lib/gradeBudget.ts`.
+- **Chấm tay** (`src/components/GeminiGradeGuide.tsx`): người học gửi lời nhắc cho Gemini của mình trong Chrome (nút ✦, hoặc gemini.google.com), chép khối JSON rồi quay lại trang. Sau khi Chrome được phép đọc bộ nhớ tạm, app tự nhận kết quả khi người học quay lại. Speaking phải tải bản ghi lên bằng tay.
+- Cả ba cách dùng chung một lời nhắc (`src/lib/manualGrade.ts`), và máy chủ luôn kiểm tra kết quả (đủ bốn tiêu chí, câu trích đúng với bài) rồi mới tính band theo quy tắc IELTS.
+- Tên model giám khảo Speaking trực tiếp đổi được bằng `GEMINI_LIVE_MODEL` / `GEMINI_LIVE_FAST_MODEL`.
 
 ## Nội dung đề
 

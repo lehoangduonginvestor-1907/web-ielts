@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { extractJson, missingBands } from './gradeGuard';
+import { buildWritingManualPrompt } from './manualGrade';
+import { WRITING_PROMPTS } from './writingPrompts';
 import { gradeStatusMessage, readGradeResponse } from './gradeClient';
 import { looksLikeGradeJson } from '@/components/GeminiGradeGuide';
 
@@ -29,6 +31,12 @@ describe('looksLikeGradeJson', () => {
   it('recognises a pasted grading result, and nothing else', () => {
     expect(looksLikeGradeJson('{\n  "assessment": { "task": { "band": 6 } }')).toBe(true);
     expect(looksLikeGradeJson('You are a senior, certified IELTS examiner…')).toBe(false);
+  });
+
+  it('does not take the grading prompt itself for a result, although it shows the JSON format', () => {
+    const prompt = buildWritingManualPrompt({ prompt: WRITING_PROMPTS[0], essay: 'My essay.', attemptId: 'w1' });
+    expect(prompt).toContain('"assessment"');
+    expect(looksLikeGradeJson(prompt)).toBe(false);
   });
 });
 

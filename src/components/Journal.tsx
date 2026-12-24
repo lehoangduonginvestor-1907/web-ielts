@@ -6,6 +6,7 @@ import type { Store } from '@/lib/types';
 import { exportData, importData, isActive, longestStreak, streakOf, update, useStore } from '@/lib/store';
 import { addDays, dayKey, dow, fmtDay, weekdayName } from '@/lib/dates';
 import { getGeminiKey, setGeminiKey } from '@/lib/geminiKey';
+import GradeSpending from './GradeSpending';
 import { computeMilestones } from '@/lib/milestones';
 import { playSfx, useSfxPref } from '@/lib/sfx';
 import { useReminderPref } from '@/lib/reminder';
@@ -190,10 +191,10 @@ export default function Journal() {
           </div>
           <div className="mt-6 border-t border-line pt-5">
             <p className="flex items-center gap-1.5 text-sm font-semibold">
-              <KeyRound size={15} className="text-accent" /> Gemini API Key (for the live Speaking examiner)
+              <KeyRound size={15} className="text-accent" /> Gemini API Key
             </p>
             <p className="mt-1 text-sm text-muted">
-              Only needed to talk to the live Speaking examiner when <code>GEMINI_API_KEY</code> isn’t set on the server. Stored only in this browser. Grading does not use an API key — it is done by your own Gemini in Chrome.
+              Used for the live Speaking examiner and for free grading, only when <code>GEMINI_API_KEY</code> isn’t set on the server. Stored only in this browser.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <input
@@ -229,6 +230,7 @@ export default function Journal() {
               )}
             </div>
             {keySaved && <p className="mt-1.5 text-xs text-good">Gemini API Key saved in this browser.</p>}
+            <GradeSpending />
           </div>
           <div className="mt-6 border-t border-line pt-5">
             <p className="flex items-center gap-1.5 text-sm font-semibold">
@@ -236,17 +238,16 @@ export default function Journal() {
             </p>
             <div className="mt-2 space-y-2 rounded-lg border border-line bg-paper/60 p-3.5 text-xs leading-relaxed text-ink-2">
               <p>
-                <strong className="text-ink">All Writing and Speaking grading happens here.</strong> The app does not call any AI model itself: each
-                essay or session page shows step-by-step instructions under <em>“Grade … with Gemini”</em>.
+                <strong className="text-ink">You don’t need the panel to grade.</strong> Press <em>“Grade now”</em> on an essay or session page and the app
+                asks Gemini for you.
               </p>
               <p>
                 <strong className="text-ink">What to use the Gemini panel for:</strong>
               </p>
               <ul className="list-disc space-y-1 pl-4">
                 <li>
-                  <strong>Grade Writing &amp; Speaking:</strong> copy the grading prompt into the Gemini panel (choose <strong>4 Neon</strong>; for Speaking,
-                  upload your recording with <code>+ → Upload files</code>), then copy the returned <code>JSON</code> box and press Ctrl+V on the
-                  essay/session page. SealIELTS checks the result, applies the IELTS scoring rules and saves your mistakes.
+                  <strong>Grade by hand when Gemini is too busy for the app:</strong> open <em>“Grade by hand with Gemini in Chrome instead”</em> on the
+                  essay or session page and follow the steps there.
                 </li>
                 <li>
                   <strong>Socratic hints while writing:</strong> Click <em>“Ask Gemini for paragraph feedback (no rewriting)”</em> in Practice mode (disabled in Exam mode).
