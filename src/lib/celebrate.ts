@@ -12,6 +12,7 @@ export type CelebrationKind =
   | 'mistake_resolved'
   | 'lesson_done'
   | 'tier_up'
+  | 'win'
   | 'gift';
 
 export interface CelebrationEvent {

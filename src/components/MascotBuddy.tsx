@@ -9,6 +9,7 @@ import { usePathname } from 'next/navigation';
 import { X } from 'lucide-react';
 import type { Store } from '@/lib/types';
 import { addDays, dayKey, daysBetween } from '@/lib/dates';
+import { paceOf } from '@/lib/dayPlan';
 import { dueGrammarMistakes, dueMistakes, todayVocabQueue, typeStats } from '@/lib/progress';
 import { isActive, streakOf, useStore } from '@/lib/store';
 import { useSeason } from '@/lib/useSeason';
@@ -74,7 +75,8 @@ function buildDynamicTips(store: Store | null, hour: number): string[] {
   const active = isActive(log);
   const streak = streakOf(store, today);
   const minutes = Math.round((log?.seconds ?? 0) / 60);
-  const goalMin = store.profile.goalMinutes;
+  const pace = paceOf(store, today);
+  const goalMin = pace.goal;
   const vocabDue = todayVocabQueue(store).queue.length;
   const mistakesDue = dueMistakes(store).length + dueGrammarMistakes(store).length;
   const weak = typeStats(store).find(t => t.all >= 5);
@@ -94,7 +96,10 @@ function buildDynamicTips(store: Store | null, hour: number): string[] {
     }
   }
 
-  if (vocabDue > 0 && mistakesDue > 0) {
+  if (pace.comeback) {
+    // Just back after a break: don't open with the backlog
+    if (!active) out.push('One small task is plenty today. The rest can wait.');
+  } else if (vocabDue > 0 && mistakesDue > 0) {
     out.push(`${vocabDue} flashcards and ${mistakesDue} mistakes are due today—knock them out while they’re fresh!`);
   } else if (vocabDue > 0) {
     out.push(`You have ${vocabDue} ${vocabDue === 1 ? 'card' : 'cards'} due in Vocab—reviewing right on time locks memory in.`);
@@ -132,13 +137,16 @@ function smartGreeting(store: Store | null, hour: number, noel: boolean): string
     const active = isActive(log);
     const streak = streakOf(store, today);
     const minutes = Math.round((log?.seconds ?? 0) / 60);
-    const goalDone = minutes >= store.profile.goalMinutes;
+    const pace = paceOf(store, today);
+    const goalDone = minutes >= pace.goal;
+
+    if (pace.comeback && !active) return `Welcome back${who}! One small task is plenty today~`;
 
     if (store.frozenDays.includes(yesterday) && !active && streak > 0) {
       return `Welcome back${who}! Hedgehog used a Streak Freeze yesterday—your ${streak}-day streak is safe ❄️`;
     }
     if (goalDone) {
-      return `You already hit your ${store.profile.goalMinutes}-min goal today${who}! Rest up or take a bonus drill ✨`;
+      return `You already hit your ${pace.goal}-min goal today${who}! Rest up or take a bonus drill ✨`;
     }
     if (!active && streak > 0 && hour >= 19) {
       return `Evening${who}! Your ${streak}-day streak isn’t lit yet—10 quick flashcards keeps it alive 🔥`;
@@ -215,7 +223,7 @@ export default function MascotBuddy() {
 
   const today = dayKey();
   const goalDone =
-    !!store?.profile && Math.round((store.days[today]?.seconds ?? 0) / 60) >= store.profile.goalMinutes;
+    !!store?.profile && Math.round((store.days[today]?.seconds ?? 0) / 60) >= paceOf(store, today).goal;
   const eveningNudge =
     !!store?.profile && streakOf(store, today) > 0 && !isActive(store.days[today]) && hour >= 19;
 

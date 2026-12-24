@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowRight, BookOpen, Check, Headphones, Layers, Mic, NotebookPen, PenLine, PenTool, Snowflake, Zap } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, GraduationCap, Headphones, Layers, Mic, NotebookPen, PenLine, PenTool, Snowflake, Target, Zap } from 'lucide-react';
 import type { Skill, Store, TestIndexEntry } from '@/lib/types';
 import { applyFreezes, isActive, longestStreak, streakOf, useStore } from '@/lib/store';
 import {
@@ -16,6 +16,7 @@ import {
   tierProgress,
   todayVocabQueue,
   typeStats,
+  weakestType,
   weeklyPulse,
   writingBandEstimate,
   type Suggestion,
@@ -25,8 +26,10 @@ import { SPEAKING_TOPICS } from '@/lib/speakingTopics';
 import { CoachNoteCard } from './CoachNote';
 import { addDays, daysBetween, dayKey, dow } from '@/lib/dates';
 import { fmtBand } from '@/lib/band';
+import { lastDayWork, lastPractised, paceOf, planDay, type PlanItem, type ShortOption, type SkillKey } from '@/lib/dayPlan';
 import { LESSONS, lessonFor } from '@/lib/skills';
 import { useSeason } from '@/lib/useSeason';
+import { typeGains } from '@/lib/wins';
 import { Flame } from './Flame';
 import { HedgehogMascot, MascotBadge, MascotDuo, MascotLoading } from './Mascots';
 import Onboarding from './Onboarding';
@@ -38,6 +41,11 @@ function greeting() {
   if (h < 18) return 'Good afternoon';
   return 'Good evening';
 }
+
+// Rough pace used for time estimates
+const CARDS_PER_MIN = 6;
+const MINS_PER_MISTAKE = 2;
+const DRILL_MINS = 8;
 
 export default function Today({ index }: { index: TestIndexEntry[] }) {
   const store = useStore();
@@ -55,7 +63,6 @@ export default function Today({ index }: { index: TestIndexEntry[] }) {
   const today = dayKey();
   const log = store.days[today] ?? { seconds: 0, units: 0, cards: 0 };
   const minutes = Math.round(log.seconds / 60);
-  const goalPct = Math.min(1, minutes / p.goalMinutes);
   const streak = streakOf(store);
   const best = longestStreak(store);
   const daysLeft = p.examDate ? daysBetween(today, p.examDate) : null;
@@ -69,7 +76,11 @@ export default function Today({ index }: { index: TestIndexEntry[] }) {
   const gMistakes = dueGrammarMistakes(store);
   const nextL = nextUnit(store, index, 'listening');
   const nextR = nextUnit(store, index, 'reading');
-  const nextLesson = LESSONS.find(l => !store.lessons[l.slug]?.done) ?? null;
+  // Weakest question type: its strategy lesson first, then its drills once the lesson is done
+  const weakest = weakestType(store, today);
+  const weakLessonDone = !!weakest && !!store.lessons[weakest.lesson.slug]?.done;
+  const nextLesson = (weakest && !weakLessonDone ? weakest.lesson : LESSONS.find(l => !store.lessons[l.slug]?.done)) ?? null;
+  const weakReason = weakest ? `You’re at ${weakest.pct}% on ${weakest.type} lately` : '';
 
   // Smart Writing & Speaking recommendations (balance Task 1/2, prioritize unseen types or lowest band)
   const writingPick = nextWritingPrompt(store);
@@ -81,23 +92,11 @@ export default function Today({ index }: { index: TestIndexEntry[] }) {
   const speakingDoneToday = (store.speakingAttempts ?? []).findLast(a => dayKey(a.finishedAt) === today);
   const weekPulse = weeklyPulse(store, today);
 
-  type Task = { key: string; icon: typeof Layers; title: string; detail: string; href: string; done: boolean; mins: number };
+  const pace = paceOf(store, today);
+  const goalPct = Math.min(1, minutes / pace.goal);
+
+  type Task = { key: PlanItem['key']; icon: typeof Layers; title: string; detail: string; href: string; done: boolean; mins: number };
   const tasks: Task[] = [];
-  if (store.words.length) {
-    tasks.push({
-      key: 'vocab',
-      icon: Layers,
-      title: words.length ? `Review ${words.length} due flashcards` : 'Today’s flashcards',
-      detail: words.length
-        ? `${vocabPlan.dueReviewCount ? `${vocabPlan.dueReviewCount} review` : ''}${vocabPlan.dueReviewCount && vocabPlan.includedNewCount ? ' · ' : ''}${vocabPlan.includedNewCount ? `${vocabPlan.includedNewCount} new` : ''}${vocabPlan.deferredNewCount ? ` (${vocabPlan.deferredNewCount} new saved for later)` : ''}`
-        : vocabPlan.deferredNewCount
-          ? `Today’s batch done · ${vocabPlan.deferredNewCount} new cards paced for tomorrow`
-          : 'All due cards reviewed',
-      href: '/vocab/review',
-      done: words.length === 0,
-      mins: Math.max(3, Math.ceil(words.length / 6)),
-    });
-  }
   const skillName = (skill: Skill) => (skill === 'listening' ? 'Listening' : 'Reading');
   const unitWord = (skill: Skill) => (skill === 'listening' ? 'Part' : 'Passage');
   const unitTask = (skill: Skill, s: Suggestion | null): Task | null => {
@@ -129,8 +128,6 @@ export default function Today({ index }: { index: TestIndexEntry[] }) {
   if (tl) tasks.push(tl);
   if (tr) tasks.push(tr);
 
-  // Alternate Writing and Speaking cleanly across month boundaries (or show both if done today)
-  const showWritingToday = !!writingDoneToday || Math.abs(daysBetween('2025-01-01', today)) % 2 === 0;
   if (writingDoneToday) {
     const pDone = WRITING_PROMPTS.find(x => x.id === writingDoneToday.promptId);
     tasks.push({
@@ -142,7 +139,7 @@ export default function Today({ index }: { index: TestIndexEntry[] }) {
       done: true,
       mins: 20,
     });
-  } else if (showWritingToday) {
+  } else {
     tasks.push({
       key: 'writing',
       icon: PenTool,
@@ -165,7 +162,7 @@ export default function Today({ index }: { index: TestIndexEntry[] }) {
       done: true,
       mins: 10,
     });
-  } else if (!showWritingToday) {
+  } else {
     tasks.push({
       key: 'speaking',
       icon: Mic,
@@ -177,19 +174,88 @@ export default function Today({ index }: { index: TestIndexEntry[] }) {
     });
   }
 
+  // Short tasks: how much is left, and how much was already done today (in minutes)
   const totalMistakes = mistakes.length + gMistakes.length;
-  if (totalMistakes) {
-    tasks.push({
-      key: 'mistakes',
-      icon: NotebookPen,
-      title: `Retry ${totalMistakes} ${totalMistakes === 1 ? 'mistake' : 'mistakes'}`,
-      detail: 'Missed questions & writing/speaking fixes return on a 1–3–7 day cycle',
-      href: '/mistakes',
-      done: false,
-      mins: Math.max(3, totalMistakes * 2),
-    });
+  const retriesToday = store.attempts.filter(a => dayKey(a.finishedAt) === today && !!a.focus?.length && !a.incomplete);
+  // Each Writing/Speaking fix reviewed also counts as one drill in the day log
+  const fixesToday = Math.max(0, (log.drills ?? 0) - retriesToday.length);
+  const retried = retriesToday.filter(a => !a.drill).reduce((n, a) => n + a.total, 0) + fixesToday;
+  const lessonToday = (log.lessons ?? 0) > 0;
+  const drilledToday = retriesToday.some(a => a.drill);
+  // Mistakes come due 24 hours after a session, often in the middle of the next one
+  const dayStart = new Date().setHours(0, 0, 0, 0);
+
+  const shorts: ShortOption[] = [];
+  if (log.cards > 0 || words.length) {
+    const total = log.cards + words.length;
+    shorts.push({ key: 'vocab', mins: Math.max(3, Math.ceil(total / CARDS_PER_MIN)), spent: log.cards / CARDS_PER_MIN, left: words.length > 0, divisible: true, countsAsDay: total >= 10, ready: words.some(w => dayKey(w.addedAt) !== today) });
   }
-  const doneCount = tasks.filter(t => t.done).length;
+  if (totalMistakes || retried) {
+    shorts.push({ key: 'mistakes', mins: Math.max(3, (retried + totalMistakes) * MINS_PER_MISTAKE), spent: retried * MINS_PER_MISTAKE, left: totalMistakes > 0, divisible: true, countsAsDay: true, ready: mistakes.some(([, m]) => m.due < dayStart) || gMistakes.some(m => m.due < dayStart) });
+  }
+  if (nextLesson || lessonToday) {
+    const mins = nextLesson?.minutes ?? 7;
+    shorts.push({ key: 'lesson', mins, spent: lessonToday ? mins : 0, left: !lessonToday, divisible: false, countsAsDay: true, ready: true, weak: !!weakest && !weakLessonDone });
+  }
+  if (weakLessonDone || drilledToday) {
+    shorts.push({ key: 'drill', mins: DRILL_MINS, spent: drilledToday ? DRILL_MINS : 0, left: !drilledToday, divisible: false, countsAsDay: true, ready: true, weak: true });
+  }
+
+  const plan = planDay({
+    skills: tasks.map(t => ({ key: t.key as SkillKey, mins: t.mins, done: t.done })),
+    shorts,
+    last: lastPractised(store, today),
+    lastWork: lastDayWork(store, today),
+    pace,
+    today,
+  });
+
+  // Turn a short task into a list row; inside the plan it only asks for its share of a long backlog
+  const shortTask = (o: ShortOption, item?: PlanItem): Task => {
+    const mins = item?.mins ?? o.mins;
+    const done = item?.done ?? (o.spent > 0 && !o.left);
+    const base = { key: o.key, mins, done };
+    const share = (perMin: number, all: number) => (item ? Math.min(all, Math.max(1, Math.ceil((mins - o.spent) * perMin))) : all);
+    if (o.key === 'vocab') {
+      const n = share(CARDS_PER_MIN, words.length);
+      const dueCards = vocabPlan.dueReviewCount + vocabPlan.includedNewCount; // the queue itself stops at 60
+      const mix = [vocabPlan.dueReviewCount && `${vocabPlan.dueReviewCount} review`, vocabPlan.includedNewCount && `${vocabPlan.includedNewCount} new`].filter(Boolean).join(' · ');
+      return {
+        ...base,
+        icon: Layers,
+        title: done || !n ? 'Today’s flashcards' : `Review ${n} due ${n === 1 ? 'flashcard' : 'flashcards'}`,
+        detail: done || !n ? `${log.cards} reviewed today` : n < dueCards ? `${dueCards - n} more can wait` : mix,
+        href: !done && n && n < words.length ? `/vocab/review?limit=${n}` : '/vocab/review',
+      };
+    }
+    if (o.key === 'mistakes') {
+      const n = share(1 / MINS_PER_MISTAKE, totalMistakes);
+      return {
+        ...base,
+        icon: NotebookPen,
+        title: done || !n ? 'Today’s mistake retries' : `Retry ${n} ${n === 1 ? 'mistake' : 'mistakes'}`,
+        detail: done || !n ? `${retried} retried today` : n < totalMistakes ? `${totalMistakes - n} more can wait` : 'Missed questions & writing/speaking fixes return on a 1–3–7 day cycle',
+        href: '/mistakes',
+      };
+    }
+    if (o.key === 'drill') {
+      return drilledToday || !weakest
+        ? { ...base, icon: Target, title: 'Question-type drill', detail: 'Completed today', href: '/skills' }
+        : { ...base, icon: Target, title: `Drill · ${weakest.type}`, detail: `${weakReason}. One short set, with explanations`, href: `/skills/${weakest.lesson.slug}#drills` };
+    }
+    return lessonToday || !nextLesson
+      ? { ...base, icon: GraduationCap, title: 'Strategy lesson', detail: 'Completed today', href: '/skills' }
+      : { ...base, icon: GraduationCap, title: `Lesson · ${nextLesson.title}`, detail: o.weak ? weakReason : nextLesson.summary, href: `/skills/${nextLesson.slug}` };
+  };
+  const planned = plan.flatMap(item => {
+    const short = shorts.find(x => x.key === item.key);
+    const t = short ? shortTask(short, item) : tasks.find(x => x.key === item.key);
+    return t ? [t] : [];
+  });
+  const optional = [...shorts.map(x => shortTask(x)), ...tasks].filter(t => !plan.some(x => x.key === t.key));
+  const doneCount = planned.filter(t => t.done).length;
+  const allDone = planned.length > 0 && doneCount === planned.length;
+  const planMins = planned.reduce((n, t) => n + t.mins, 0);
   // Finished today's plan with energy to spare: suggest the next unit
   const extra = ([nextL, nextR] as const).filter((s): s is Suggestion => !!s && !!doneToday(s.skill));
 
@@ -197,9 +263,10 @@ export default function Today({ index }: { index: TestIndexEntry[] }) {
   const bandR = bandEstimate(store, 'reading');
   const bandW = writingBandEstimate(store);
   const bandS = speakingBandEstimate(store);
+  const gains = typeGains(store).slice(0, 2);
   const weak = typeStats(store).filter(t => t.all >= 5).slice(0, 3);
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
-  const duoMood = doneCount === tasks.length && tasks.length > 0 ? 'done' : minutes === 0 ? 'welcome' : 'study';
+  const duoMood = allDone ? 'done' : minutes === 0 ? 'welcome' : 'study';
 
   return (
     <div className="space-y-8">
@@ -209,12 +276,23 @@ export default function Today({ index }: { index: TestIndexEntry[] }) {
             {season?.themed ? 'Merry Christmas' : greeting()}, {p.name}.
           </p>
           <h1 className="mt-1 font-serif text-[32px] leading-tight font-semibold sm:text-[38px]">
-            {doneCount === tasks.length && tasks.length > 0
-              ? 'You’re all done for today.'
-              : minutes === 0
-                ? 'Start light—just 10 minutes first.'
-                : `You’ve studied ${minutes} min today.`}
+            {allDone
+              ? pace.comeback
+                ? 'That’s today done. Good to have you back.'
+                : 'You’re all done for today.'
+              : pace.comeback
+                ? 'Welcome back. One small task is enough today.'
+                : minutes === 0
+                  ? 'Start light—just 10 minutes first.'
+                  : `You’ve studied ${minutes} min today.`}
           </h1>
+          {(pace.comeback || pace.easing) && (
+            <p className="mt-2 text-ink-2">
+              {pace.comeback
+                ? 'There’s nothing to catch up on. The rest can wait, and your plan builds back up over your next few study days.'
+                : `A lighter plan today: ${pace.goal} min while you get back into it.`}
+            </p>
+          )}
           {daysLeft !== null && daysLeft >= 0 && (
             <p className="mt-2 text-ink-2">
               <span className="num font-semibold text-ink">{daysLeft}</span> {daysLeft === 1 ? 'day' : 'days'} until your exam · target{' '}
@@ -237,10 +315,14 @@ export default function Today({ index }: { index: TestIndexEntry[] }) {
             <p className="eyebrow">Daily Goal</p>
             <p className="mt-1 font-serif text-[26px] leading-none font-semibold">
               <span className="num">{minutes}</span>
-              <span className="text-[17px] text-muted">/{p.goalMinutes} min</span>
+              <span className="text-[17px] text-muted">/{pace.goal} min</span>
             </p>
             <p className="mt-2 text-sm text-ink-2">
-              {goalPct >= 1 ? 'Goal reached! Anything extra is a bonus.' : `${p.goalMinutes - minutes} min left to go.`}
+              {goalPct >= 1
+                ? 'Goal reached! Anything extra is a bonus.'
+                : allDone
+                  ? 'Plan finished! Anything extra is a bonus.'
+                  : `${pace.goal - minutes} min left to go.`}
             </p>
           </div>
           <HedgehogMascot pose={goalPct >= 1 ? 'celebrate' : 'goal'} size={62} className="hidden sm:block" />
@@ -262,7 +344,7 @@ export default function Today({ index }: { index: TestIndexEntry[] }) {
               </p>
             </div>
           </div>
-          {!isActive(log) && (
+          {!isActive(log) && !pace.comeback && (
             <div className="mt-3 rounded-lg bg-sunk/70 px-3 py-2.5 text-[13px] leading-snug text-ink-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
@@ -332,59 +414,42 @@ export default function Today({ index }: { index: TestIndexEntry[] }) {
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="font-serif text-xl font-semibold">Today’s Plan</h2>
           <span className="num text-sm text-muted">
-            {doneCount}/{tasks.length} done
+            {doneCount}/{planned.length} done · ~{planMins} min
           </span>
         </div>
         <ol className="card divide-y divide-line">
-          {tasks.map((t, i) => {
-            const isPersonal = t.key === 'vocab' || t.key === 'mistakes';
-            const badgeVariant =
-              t.key === 'vocab'
-                ? 'vocab'
-                : t.key === 'mistakes'
-                  ? 'mistakes'
-                  : t.key === 'listening'
-                    ? 'listening'
-                    : t.key === 'writing'
-                      ? 'writing'
-                      : t.key === 'speaking'
-                        ? 'speaking'
-                        : 'reading';
-            return (
-              <li key={t.key}>
-                <Link href={t.href} className="group flex items-center gap-3.5 px-4 py-4 transition-colors hover:bg-sunk/50 sm:px-5">
-                  <span
-                    className={`num flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                      t.done ? 'bg-good text-white' : 'border border-line-strong text-ink-2'
-                    }`}
-                  >
-                    {t.done ? <Check size={15} strokeWidth={3} /> : i + 1}
-                  </span>
-                  <MascotBadge character={isPersonal ? 'hedgehog' : 'seal'} variant={badgeVariant} size={36} className="hidden sm:inline-flex" />
-                  <div className="min-w-0 flex-1">
-                    <p className={`font-semibold ${t.done ? 'text-muted line-through decoration-1' : ''}`}>{t.title}</p>
-                    <p className="truncate text-sm text-muted">{t.detail}</p>
-                  </div>
-                  <span className="hidden text-xs text-muted sm:block">~{t.mins} min</span>
-                  <ArrowRight size={17} className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
-                </Link>
-              </li>
-            );
-          })}
-          {!tasks.length && <li className="px-5 py-6 text-sm text-muted">No practice tests loaded yet to schedule tasks.</li>}
+          {planned.map((t, i) => (
+            <TaskRow key={t.key} task={t} n={i + 1} />
+          ))}
+          {!planned.length && <li className="px-5 py-6 text-sm text-muted">No practice tests loaded yet to schedule tasks.</li>}
         </ol>
-        {extra.length > 0 && (
-          <p className="mt-3 text-sm text-muted">
-            Up for more? Try:{' '}
-            {extra.map((s, i) => (
-              <Fragment key={s.skill}>
-                {i > 0 && ' · '}
-                <Link href={`/test/${s.testId}/${s.skill}?p=${s.unit.n}`} className="font-semibold text-accent hover:underline">
-                  {skillName(s.skill)} {unitWord(s.skill)} {s.unit.n} (Cam {s.book} Test {s.test})
-                </Link>
-              </Fragment>
-            ))}
-          </p>
+        {(optional.length > 0 || extra.length > 0) && (
+          <details key={allDone ? 'done' : pace.comeback ? 'comeback' : 'plan'} className="mt-3" open={!pace.comeback || allDone}>
+            <summary className="cursor-pointer text-sm font-semibold text-ink-2 hover:text-ink">
+              {allDone ? 'Still have energy? Pick one more' : 'Optional, or swap one in'}
+            </summary>
+            {!allDone && <p className="mt-1 text-sm text-muted">Rather do something else? A skill you finish here takes the place of the planned one.</p>}
+            {optional.length > 0 && (
+              <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
+                {optional.map(t => (
+                  <TaskRow key={t.key} task={t} />
+                ))}
+              </ul>
+            )}
+            {extra.length > 0 && (
+              <p className="mt-3 text-sm text-muted">
+                Up for more? Try:{' '}
+                {extra.map((s, i) => (
+                  <Fragment key={s.skill}>
+                    {i > 0 && ' · '}
+                    <Link href={`/test/${s.testId}/${s.skill}?p=${s.unit.n}`} className="font-semibold text-accent hover:underline">
+                      {skillName(s.skill)} {unitWord(s.skill)} {s.unit.n} (Cam {s.book} Test {s.test})
+                    </Link>
+                  </Fragment>
+                ))}
+              </p>
+            )}
+          </details>
         )}
         {isActive(log) && !store.journal[today]?.note && (
           <Link href="/journal" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-accent hover:underline">
@@ -491,6 +556,23 @@ export default function Today({ index }: { index: TestIndexEntry[] }) {
           ) : (
             <p className="mt-3 text-sm leading-snug text-muted">Complete at least 5 questions per type to spot weak areas—this updates automatically.</p>
           )}
+          {gains.length > 0 && (
+            <div className="mt-4 border-t border-line pt-3">
+              <p className="text-xs font-semibold text-good">Getting stronger</p>
+              <ul className="mt-1.5 space-y-1">
+                {gains.map(g => (
+                  <li key={`${g.skill}${g.type}`} className="flex items-baseline justify-between gap-2 text-sm">
+                    <span className="truncate">
+                      {g.type} <span className="text-muted">· {g.skill === 'listening' ? 'L' : 'R'}</span>
+                    </span>
+                    <span className="num shrink-0 font-semibold">
+                      {g.from}% → {g.to}%
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </section>
 
@@ -541,6 +623,50 @@ export default function Today({ index }: { index: TestIndexEntry[] }) {
         </div>
       </section>
     </div>
+  );
+}
+
+interface RowTask {
+  key: PlanItem['key'];
+  title: string;
+  detail: string;
+  href: string;
+  done: boolean;
+  mins: number;
+}
+
+/** One task; numbered inside the plan, smaller and unnumbered in the optional list. */
+function TaskRow({ task: t, n }: { task: RowTask; n?: number }) {
+  const inPlan = n !== undefined;
+  return (
+    <li>
+      <Link href={t.href} className={`group flex items-center gap-3.5 px-4 transition-colors hover:bg-sunk/50 sm:px-5 ${inPlan ? 'py-4' : 'py-2.5'}`}>
+        {(inPlan || t.done) && (
+          <span
+            className={`num flex shrink-0 items-center justify-center rounded-full text-sm font-bold ${inPlan ? 'size-8' : 'size-6'} ${
+              t.done ? 'bg-good text-white' : 'border border-line-strong text-ink-2'
+            }`}
+          >
+            {t.done ? <Check size={inPlan ? 15 : 12} strokeWidth={3} /> : n}
+          </span>
+        )}
+        {inPlan && (
+          <span className="hidden shrink-0 sm:block">
+            <MascotBadge
+              character={t.key === 'vocab' || t.key === 'mistakes' ? 'hedgehog' : 'seal'}
+              variant={t.key === 'lesson' || t.key === 'drill' ? 'skills' : t.key}
+              size={36}
+            />
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className={`${inPlan ? 'font-semibold' : 'text-sm font-medium'} ${t.done ? 'text-muted line-through decoration-1' : ''}`}>{t.title}</p>
+          <p className={`truncate text-muted ${inPlan ? 'text-sm' : 'text-xs'}`}>{t.detail}</p>
+        </div>
+        <span className="shrink-0 text-xs text-muted">~{t.mins} min</span>
+        <ArrowRight size={17} className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
+      </Link>
+    </li>
   );
 }
 

@@ -53,7 +53,7 @@ export default function LessonView({ lesson, blocks, drills }: { lesson: LessonD
       </article>
 
       {drills.length > 0 && (
-        <section className="card mt-5 p-5 sm:p-6">
+        <section id="drills" className="card mt-5 scroll-mt-20 p-5 sm:p-6">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="font-serif text-xl font-semibold">Practice with real questions</h2>

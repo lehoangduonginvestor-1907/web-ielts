@@ -14,7 +14,9 @@ import type {
   WritingAttempt,
   WritingDraft,
 } from './types';
+import { isActive } from './activity';
 import { addDays, dayKey } from './dates';
+import { paceOf } from './dayPlan';
 import { newSrs } from './srs';
 import { mergeStores } from './merge';
 import { applyMistakes, mistakeKey } from './mistakes';
@@ -246,8 +248,7 @@ export const getStore = load;
 
 // ---------- Hoạt động & streak ----------
 
-export const isActive = (d?: DayLog) =>
-  !!d && (d.units >= 1 || (d.drills ?? 0) >= 1 || (d.lessons ?? 0) >= 1 || d.cards >= 10 || d.seconds >= 600);
+export { isActive };
 
 function touchDay(s: Store, key: string): DayLog {
   return (s.days[key] ??= { seconds: 0, units: 0, cards: 0 });
@@ -295,7 +296,7 @@ export function logSeconds(seconds: number) {
     d.seconds += Math.round(seconds);
     afterActivity(s, k, was);
     if (s.profile && s.profile.goalMinutes > 0) {
-      goalMinutes = s.profile.goalMinutes;
+      goalMinutes = paceOf(s, k).goal; // ngày quay lại có mục tiêu nhẹ hơn
       const goalSec = goalMinutes * 60;
       if (prevSec < goalSec && d.seconds >= goalSec) crossedGoal = true;
     }
