@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Route chấm Writing chạy thật, chỉ thay cookie đăng nhập bằng bản giả.
-// App không tự gọi model nào: route chỉ kiểm tra JSON người học dán từ Gemini rồi tính band.
+// Hai đường: JSON người học dán từ Gemini, và chấm bằng một nút (lib/autoGrade gọi model qua fetch giả).
 vi.mock('@/lib/session', () => ({ currentRole: async () => 'learner' }));
 
 const { POST } = await import('./route');
+const { clearGradeCache } = await import('@/lib/gradeGuard');
 
 const ESSAY = Array.from({ length: 30 }, (_, i) =>
   i === 0 ? 'The chart shows how many people used the library between 2000 and 2020.' : 'Overall, usage rose steadily over the period.',
@@ -38,7 +39,10 @@ beforeEach(() => {
   fetchMock = vi.fn();
   vi.stubGlobal('fetch', fetchMock);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe('POST /api/writing/grade', () => {
   it('turns pasted Gemini JSON into band scores without calling any model', async () => {
@@ -76,10 +80,49 @@ describe('POST /api/writing/grade', () => {
     expect((await res.json()).error).toMatch(/different essay/);
   });
 
-  it('no longer grades automatically: a request without pasted JSON gets the instructions', async () => {
+  it('does not call a model unless asked to: a request without pasted JSON gets the instructions', async () => {
     const res = await post({});
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/Paste the grading JSON from Gemini/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('one-click grading', () => {
+  const answer = (raw: unknown) => new Response(JSON.stringify({ output_text: JSON.stringify(raw) }), { status: 200 });
+
+  beforeEach(() => {
+    clearGradeCache();
+    vi.stubEnv('GEMINI_GRADE_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', 'free-key');
+  });
+
+  it('sends the same prompt as grading by hand and applies the same IELTS rules', async () => {
+    const raw = grade({ task: 7, cc: 6, lr: 6, gra: 6 });
+    raw.checks.dataAccuracy = 'major_errors';
+    fetchMock.mockImplementation(async () => answer(raw));
+    const res = await post({ auto: true });
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.feedback.scores.task).toBe(5);
+    expect(body.feedback.gradedBy).toBe('Gemini 4 Helium (free)');
+    const sent = JSON.parse(fetchMock.mock.calls[0][1].body).input[0].content[0].text;
+    expect(sent).toContain('RATING RULES');
+    expect(sent).toContain(ESSAY);
+  });
+
+  it('does not grade the same essay twice in a row', async () => {
+    fetchMock.mockImplementation(async () => answer(grade(FULL)));
+    await post({ auto: true });
+    expect((await post({ auto: true })).status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('points to grading by hand when no key is set up', async () => {
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const res = await post({ auto: true });
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toMatch(/by hand/);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

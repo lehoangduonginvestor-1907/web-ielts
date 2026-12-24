@@ -6,6 +6,7 @@ import type { Store } from '@/lib/types';
 import { exportData, importData, isActive, longestStreak, streakOf, update, useStore } from '@/lib/store';
 import { addDays, dayKey, dow, fmtDay, weekdayName } from '@/lib/dates';
 import { getGeminiKey, setGeminiKey } from '@/lib/geminiKey';
+import GradeSpending from './GradeSpending';
 import { computeMilestones } from '@/lib/milestones';
 import { playSfx, useSfxPref } from '@/lib/sfx';
 import { useReminderPref } from '@/lib/reminder';
@@ -190,10 +191,10 @@ export default function Journal() {
           </div>
           <div className="mt-6 border-t border-line pt-5">
             <p className="flex items-center gap-1.5 text-sm font-semibold">
-              <KeyRound size={15} className="text-accent" /> Gemini API Key (for the live Speaking examiner)
+              <KeyRound size={15} className="text-accent" /> Gemini API Key
             </p>
             <p className="mt-1 text-sm text-muted">
-              Only needed to talk to the live Speaking examiner when <code>GEMINI_API_KEY</code> isn’t set on the server. Stored only in this browser. Grading does not use an API key — it is done by your own Gemini in Chrome.
+              Used for the live Speaking examiner and for free grading, only when <code>GEMINI_API_KEY</code> isn’t set on the server. Stored only in this browser.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <input
@@ -229,6 +230,7 @@ export default function Journal() {
               )}
             </div>
             {keySaved && <p className="mt-1.5 text-xs text-good">Gemini API Key saved in this browser.</p>}
+            <GradeSpending />
           </div>
           <div className="mt-6 border-t border-line pt-5">
             <p className="flex items-center gap-1.5 text-sm font-semibold">

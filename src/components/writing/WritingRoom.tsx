@@ -38,6 +38,7 @@ import {
 } from '@/lib/manualGrade';
 import GeminiContextPanel from '../GeminiContextPanel';
 import GeminiGradeGuide from '../GeminiGradeGuide';
+import { geminiHeaders } from '@/lib/geminiKey';
 import { MascotLoading, SealMascot } from '../Mascots';
 import { AttemptHistoryButton, AttemptHistoryList } from '../AttemptHistory';
 import { writingHistory } from '@/lib/history';
@@ -250,6 +251,22 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
     [prompt.id],
   );
 
+  /** Chấm bằng một nút: máy chủ tự gọi Gemini. */
+  const gradeAutomatically = useCallback(
+    async (attempt: WritingAttempt) => {
+      const res = await fetch('/api/writing/grade', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...geminiHeaders() },
+        body: JSON.stringify({ promptId: prompt.id, essay: attempt.text, auto: true }),
+      });
+      const data = await readGradeResponse<{ feedback?: WritingFeedback; error?: string }>(res, 'Automatic grading failed. Your essay is saved.');
+      updateWritingAttempt(attempt.id, a => {
+        a.feedback = data.feedback;
+      });
+    },
+    [prompt.id],
+  );
+
   const submitEssay = useCallback(async () => {
     const essayText = combinedText.trim();
     if (!essayText) return;
@@ -309,7 +326,7 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
             </p>
             <p className="mt-3 text-xs text-muted">
               Minimum requirement: <strong className="text-ink">{prompt.minWords} words</strong> · Recommended time: {prompt.recommendedMinutes} min ·
-              Graded across all 4 IELTS criteria by your Gemini in Chrome after you submit.
+              Graded across all 4 IELTS criteria by Gemini after you submit.
             </p>
 
             <div className="mt-5 grid gap-2">
@@ -706,6 +723,7 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
                   attemptId={attempt.id}
                   graded={!!fb}
                   getPrompt={() => buildWritingManualPrompt({ prompt, essay: attempt.text, attemptId: attempt.id })}
+                  onAuto={() => gradeAutomatically(attempt)}
                   onSubmit={json => gradeFromGemini(attempt, json)}
                 />
               )}

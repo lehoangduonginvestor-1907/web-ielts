@@ -18,7 +18,8 @@ Kho đề không bao giờ nằm trong git. Trình duyệt chỉ nhận đề v�
 3. **Tạo kho Blob riêng tư**: project → Storage → Create → Blob → chọn **Private**, vùng Singapore, và **tick "Add a read-write token env var"** (app cần `BLOB_READ_WRITE_TOKEN`; mặc định Vercel chỉ thêm `BLOB_STORE_ID`).
 4. **Đặt biến môi trường** (Settings → Environment Variables), xem `env.example`:
    - Đăng nhập: `LEARNER_CODE`, `COACH_CODE`, `AUTH_SECRET`.
-   - `GEMINI_API_KEY`: chỉ cho giám khảo Speaking nói chuyện trực tiếp. Chấm Writing/Speaking không cần key nào (người học dùng thanh Gemini của Chrome).
+   - `GEMINI_API_KEY`: khoá miễn phí, cho giám khảo Speaking nói chuyện trực tiếp và chấm bài miễn phí.
+   - `GEMINI_GRADE_KEY` (nên có): khoá của một project **khác** có gắn thanh toán, chỉ để chấm bài bằng Gemini 4 Neon. `GRADE_BUDGET_USD` là mức chi mỗi tháng (mặc định 2). Thiếu khoá này thì app chấm bằng model miễn phí.
 
    Sau đó Redeploy.
 5. **Đẩy kho đề lên Blob** từ máy này: chép dòng `BLOB_READ_WRITE_TOKEN=...` (Storage → kho Blob → tab `.env.local`) vào file `.env.local`, rồi chạy
