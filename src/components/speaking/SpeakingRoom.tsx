@@ -53,21 +53,16 @@ import { buildSpeakingManualPrompt } from '@/lib/manualGrade';
 import { speakingTierOf } from '@/lib/progress';
 import { fmtBand } from '@/lib/band';
 import { fmtClock, fmtDuration } from '@/lib/dates';
+import { pickRecorderMime } from '@/lib/micRecorder';
 import GeminiContextPanel from '../GeminiContextPanel';
 import GeminiGradeGuide from '../GeminiGradeGuide';
 import { MascotLoading, SealMascot } from '../Mascots';
 import { AttemptHistoryButton, AttemptHistoryList } from '../AttemptHistory';
 import { speakingHistory } from '@/lib/history';
+import { SayAgainFocus, SayAgainProvider, SayAgainRest } from './SayAgain';
 
 type Phase = 'intro' | 'live' | 'review';
 type UiStage = 'part1' | 'part2_prep' | 'part2_speak' | 'part3' | 'finished';
-
-const CRITERION_NAME: Record<'fc' | 'lr' | 'gra' | 'p', string> = {
-  fc: 'Fluency',
-  lr: 'Lexical',
-  gra: 'Grammar',
-  p: 'Pronunciation',
-};
 
 function partsForMode(mode: SpeakingMode): SpeakingPartNum[] {
   if (mode === 'part1') return [1];
@@ -124,25 +119,10 @@ function downsampleTo16k(input: Float32Array, sampleRate: number): Int16Array {
   return out;
 }
 
-/** Pick a browser-supported audio recording format (prefer Opus in WebM). */
-function pickRecorderMime(): string | undefined {
-  if (typeof MediaRecorder === 'undefined') return undefined;
-  for (const m of ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']) {
-    if (MediaRecorder.isTypeSupported(m)) return m;
-  }
-  return undefined;
-}
-
 function fileExtFor(mime: string): string {
   if (mime.includes('mp4') || mime.includes('m4a')) return 'm4a';
   if (mime.includes('ogg')) return 'ogg';
   return 'webm';
-}
-
-/** "m:ss" -> seconds */
-function parseTs(ts?: string): number | null {
-  const m = ts?.match(/^(\d+):(\d{1,2})$/);
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 
 export default function SpeakingRoom({ topic, attemptId }: { topic: SpeakingTopic; attemptId?: string }) {
@@ -1033,10 +1013,9 @@ Examiner Conduct Rules (follow strictly — this is an exam, not a lesson):
 
   const fb = attempt.feedback;
 
-  const seekTo = (ts?: string) => {
-    const sec = parseTs(ts);
+  const jumpTo = (sec: number) => {
     const el = audioElRef.current;
-    if (sec === null || !el) return;
+    if (!el) return;
     el.currentTime = Math.max(0, sec - 1);
     void el.play().catch(() => {});
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1111,7 +1090,7 @@ Examiner Conduct Rules (follow strictly — this is an exam, not a lesson):
                 >
                   <Download size={14} /> Download recording (.{recordingExt})
                 </a>
-                <span className="text-[11px] text-muted">Click any m:ss timestamp to jump</span>
+                <span className="text-[11px] text-muted">Tap a timestamp in the report to jump here</span>
               </div>
               <p className="mt-1.5 text-xs text-muted">
                 This is the audio you upload to Gemini for grading (see the steps on the right).
@@ -1160,7 +1139,15 @@ Examiner Conduct Rules (follow strictly — this is an exam, not a lesson):
           )}
 
           {fb && (
-            <>
+            <SayAgainProvider
+              key={attempt.id}
+              attempt={attempt}
+              fb={fb}
+              recordingUrl={recordingUrl}
+              recordingMissing={recordingMissing}
+              sessionAudio={audioElRef}
+              jumpTo={jumpTo}
+            >
               <div className="card overflow-hidden">
                 <div className="flex flex-wrap items-center gap-6 p-5 sm:p-6">
                   <div>
@@ -1248,6 +1235,8 @@ Examiner Conduct Rules (follow strictly — this is an exam, not a lesson):
                 )}
               </div>
 
+              <SayAgainFocus />
+
               <div className="grid gap-3 sm:grid-cols-2">
                 {[
                   ['Fluency & Coherence', fb.scores.fc, fb.criteriaNotesVi.fc],
@@ -1276,33 +1265,7 @@ Examiner Conduct Rules (follow strictly — this is an exam, not a lesson):
                 </div>
               )}
 
-              <div>
-                <h3 className="mb-3 font-serif text-xl font-semibold">Utterance Upgrades</h3>
-                <ul className="space-y-3">
-                  {fb.utteranceFixes.map((f, i) => (
-                    <li key={i} className="card p-4">
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="rounded bg-sunk px-2 py-0.5 font-bold">{CRITERION_NAME[f.criterion]}</span>
-                        {f.errorPattern && <span className="rounded bg-ember-soft px-2 py-0.5 font-medium text-ember">{f.errorPattern}</span>}
-                        {f.at && parseTs(f.at) !== null && (
-                          <button
-                            type="button"
-                            onClick={() => seekTo(f.at)}
-                            disabled={!recordingUrl}
-                            className="num ml-auto inline-flex items-center gap-1 rounded border border-line-strong px-1.5 py-0.5 font-semibold text-accent hover:bg-accent-soft disabled:opacity-50"
-                            title="Replay this clip"
-                          >
-                            <Volume2 size={12} /> {f.at}
-                          </button>
-                        )}
-                      </div>
-                      <p className="mt-2 font-serif text-[14.5px] text-bad line-through decoration-1">{f.original}</p>
-                      <p className="mt-1 font-serif text-[15px] font-medium text-good">→ {f.improved}</p>
-                      <p className="mt-2 text-xs leading-relaxed text-ink-2">{f.reasonVi}</p>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <SayAgainRest />
 
               <div className="card p-4 sm:p-5">
                 <p className="eyebrow mb-2">Useful Vocabulary &amp; Natural Expressions</p>
@@ -1331,7 +1294,7 @@ Examiner Conduct Rules (follow strictly — this is an exam, not a lesson):
                   ))}
                 </ul>
               </div>
-            </>
+            </SayAgainProvider>
           )}
         </section>
       </div>

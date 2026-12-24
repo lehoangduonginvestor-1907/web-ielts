@@ -84,23 +84,27 @@ export function locateInText(text: string, needle: string): { start: number; end
 export const fixInText = (fix: WritingSentenceFix, text: string) => !!locateInText(text, fix.original);
 
 /**
- * Hai việc nên sửa trước: ưu tiên câu nằm ở tiêu chí điểm thấp nhất và lỗi lặp lại nhiều lần,
- * chỉ lấy câu tìm được trong bài, và cố chọn hai lỗi khác loại.
+ * Những việc nên sửa trước (dùng chung cho Writing và Speaking): ưu tiên câu nằm ở tiêu chí điểm thấp nhất
+ * và lỗi lặp lại nhiều lần, cố chọn các lỗi khác loại. `usable` loại câu không dùng được.
  */
-export function pickFocusFixes(fb: WritingFeedback, text: string, n = 2): number[] {
+export function pickFocus<F extends { criterion: string; errorPattern?: string }>(
+  fixes: F[],
+  bandOf: (f: F) => number,
+  n = 2,
+  usable: (f: F) => boolean = () => true,
+): number[] {
   const patternCount = new Map<string, number>();
-  for (const f of fb.sentenceFixes) {
+  for (const f of fixes) {
     const k = (f.errorPattern ?? '').trim().toLowerCase();
     if (k) patternCount.set(k, (patternCount.get(k) ?? 0) + 1);
   }
-  const ranked = fb.sentenceFixes
+  const ranked = fixes
     .map((f, idx) => {
       const k = (f.errorPattern ?? '').trim().toLowerCase();
-      const crit = fb.scores[f.criterion] ?? fb.scores.overall;
-      const score = (9 - crit) * 2 + ((k ? patternCount.get(k)! : 1) - 1) * 1.5;
-      return { idx, k: k || `${f.criterion}#${idx}`, score, found: fixInText(f, text) };
+      const score = (9 - bandOf(f)) * 2 + ((k ? patternCount.get(k)! : 1) - 1) * 1.5;
+      return { idx, k: k || `${f.criterion}#${idx}`, score, ok: usable(f) };
     })
-    .filter(x => x.found)
+    .filter(x => x.ok)
     .sort((a, b) => b.score - a.score || a.idx - b.idx);
 
   const out: number[] = [];
@@ -117,6 +121,10 @@ export function pickFocusFixes(fb: WritingFeedback, text: string, n = 2): number
   }
   return out;
 }
+
+/** Hai việc nên sửa trước của bài Writing: chỉ lấy câu tìm được trong bài. */
+export const pickFocusFixes = (fb: WritingFeedback, text: string, n = 2): number[] =>
+  pickFocus(fb.sentenceFixes, f => fb.scores[f.criterion] ?? fb.scores.overall, n, f => fixInText(f, text));
 
 export interface DiffSeg {
   kind: 'same' | 'add' | 'del';
