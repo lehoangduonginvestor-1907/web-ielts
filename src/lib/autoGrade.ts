@@ -21,7 +21,9 @@ const AUDIO_TOKENS_PER_SECOND = 32;
 
 /** Toàn bộ các lần thử phải xong trước khi Vercel cắt route (maxDuration = 300 giây). */
 const TOTAL_MS = 280_000;
-const PAID_TIMEOUT_MS = 150_000;
+/** Bỏ dở một lượt trả phí vẫn mất tiền, nên cho nó gần hết thời gian, chỉ chừa đủ một lượt miễn phí ngắn. */
+const PAID_TIMEOUT_MS = 230_000;
+/** Áp dụng khi sau model này còn model miễn phí khác để thử; model cuối cùng được dùng hết thời gian còn lại. */
 const FREE_TIMEOUT_MS = 150_000;
 /** Còn ít hơn mức này thì không bắt đầu một lượt gọi mới nữa. */
 const MIN_CALL_MS = 45_000;
@@ -168,7 +170,7 @@ async function tryFree<T>(req: AutoGradeRequest<T>, apiKey: string, deadline: nu
     for (const model of models) {
       const left = deadline - Date.now();
       if (left < MIN_CALL_MS) return null;
-      const out = await callModel(model, apiKey, req, Math.min(FREE_TIMEOUT_MS, left));
+      const out = await callModel(model, apiKey, req, models.length > 1 ? Math.min(FREE_TIMEOUT_MS, left) : left);
       if (out.ok) {
         try {
           return { data: req.parse(out.text), model };
