@@ -4,7 +4,7 @@ import { costUsd, reserveBudget, settleBudget, type GradeKind, type Reservation 
 // Chấm bài bằng một nút. Thử lần lượt:
 //   1. Model trả phí (Gemini 4 Neon, GEMINI_GRADE_KEY) khi ngân sách tháng còn đủ.
 //   2. Model miễn phí (GEMINI_API_KEY) khi hết ngân sách hoặc bước 1 lỗi: Gemini 4 Helium, nó quá tải thì Gemini 4 Hydrogen.
-//   3. Cả hai đều lỗi thì báo lỗi, giao diện mở phần chấm tay (dán kết quả từ Gemini trong Chrome).
+//   3. Mọi model đều lỗi thì báo lỗi, giao diện mở phần chấm tay (dán kết quả từ Gemini trong Chrome).
 // Lời nhắc gửi đi giống hệt lời nhắc chấm tay, nên ba cách chấm theo cùng một thước đo.
 
 const paidModel = () => process.env.GRADE_PAID_MODEL?.trim() || 'gemini-4-neon';
@@ -25,8 +25,11 @@ const PAID_TIMEOUT_MS = 150_000;
 const FREE_TIMEOUT_MS = 150_000;
 /** Còn ít hơn mức này thì không bắt đầu một lượt gọi mới nữa. */
 const MIN_CALL_MS = 45_000;
-/** Model miễn phí hay báo quá tải: hỏi hết danh sách mà chưa được thì chờ lâu dần rồi hỏi lại. */
-const FREE_WAITS = [4_000, 10_000, 20_000, 30_000, 45_000];
+/**
+ * Model miễn phí hay báo quá tải: hỏi hết danh sách mà chưa được thì chờ rồi hỏi lại.
+ * Mỗi lần bị báo quá tải vẫn trừ một lượt trong hạn mức ngày (20 lượt mỗi model, thử 24/12/2026), nên chỉ hỏi lại hai lần.
+ */
+const FREE_WAITS = [15_000, 45_000];
 
 /** "gemini-4-neon" → "Gemini 4 Neon" */
 export const modelLabel = (model: string) =>

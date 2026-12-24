@@ -1286,7 +1286,7 @@ export default function SpeakingRoom({ topic, attemptId }: { topic: SpeakingTopi
                 <span className="text-[11px] text-muted">Tap a timestamp in the report to jump here</span>
               </div>
               <p className="mt-1.5 text-xs text-muted">
-                This is the audio you upload to Gemini for grading (see the steps on the right).
+                This is the audio Gemini listens to when it grades your session.
               </p>
             </div>
           )}

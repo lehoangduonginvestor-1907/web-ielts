@@ -39,10 +39,12 @@ Dữ liệu học nằm trong `localStorage` của trình duyệt (khoá `ielts.
 Người học bấm **Grade now** dưới bài làm; máy chủ tự gọi Gemini (`src/lib/autoGrade.ts`) và thử lần lượt:
 
 1. **Gemini 4 Neon** bằng khoá trả phí `GEMINI_GRADE_KEY`, khi ngân sách tháng còn đủ (`GRADE_BUDGET_USD`, mặc định 2 USD).
-2. **Gemini 4 Helium**, rồi **Gemini 4 Hydrogen**, bằng khoá miễn phí `GEMINI_API_KEY`. Cả hai quá tải thì chờ rồi hỏi lại, trong khoảng 4 phút rưỡi.
+2. **Gemini 4 Helium**, rồi **Gemini 4 Hydrogen**, bằng khoá miễn phí `GEMINI_API_KEY`. Cả hai quá tải thì chờ rồi hỏi lại, tối đa hai lần; cả lượt chấm không quá 4 phút 40 giây.
 3. Vẫn không được thì trang bài làm mở phần **chấm tay**.
 
 - Trang kết quả ghi rõ model nào đã chấm. Các model có thể cho điểm hơi lệch nhau.
+- Gói miễn phí cho 20 lượt mỗi model mỗi ngày, và lượt bị báo quá tải cũng bị trừ (thử 24/12/2026).
+- Một bài Writing đo được khoảng 2.750 token vào và 14.400 token ra (Helium, 24/12/2026). Tính theo giá Neon là chừng 0,22 USD, nên 2 USD chấm được khoảng 8–9 bài.
 - **Ngân sách:** trước mỗi lượt trả phí, app giữ chỗ số tiền tối đa lượt đó có thể tốn, chấm xong mới sửa lại theo số token thật, nên không vượt mức. Sổ nằm ở `data/grade-usage.json` (hoặc trên Blob); số đã tiêu hiện ở *Journal → Settings*. Không đọc được sổ thì app không dùng khoá trả phí. Khi Google đổi giá, sửa bảng giá trong `src/lib/gradeBudget.ts`.
 - **Chấm tay** (`src/components/GeminiGradeGuide.tsx`): người học gửi lời nhắc cho Gemini của mình trong Chrome (nút ✦, hoặc gemini.google.com), chép khối JSON rồi quay lại trang. Sau khi Chrome được phép đọc bộ nhớ tạm, app tự nhận kết quả khi người học quay lại. Speaking phải tải bản ghi lên bằng tay.
 - Cả ba cách dùng chung một lời nhắc (`src/lib/manualGrade.ts`), và máy chủ luôn kiểm tra kết quả (đủ bốn tiêu chí, câu trích đúng với bài) rồi mới tính band theo quy tắc IELTS.
