@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mergeStores } from './merge';
 import { mistakeKey } from './mistakes';
 import { attempt, DAY, emptyStore, word } from '@/test/factories';
+import type { GrammarMistake, SpeakingAttempt, SpeakingFeedback, WritingAttempt, WritingFeedback } from './types';
 
 const T0 = Date.UTC(2026, 10, 1);
 
@@ -37,6 +38,88 @@ describe('mergeStores', () => {
     const b = emptyStore({ writingAttempts: [sub('w1', 'p9', 'm1'), sub('w2', 'p1')] });
     expect(Object.keys(mergeStores(a, b).writingDrafts ?? {})).toEqual(['p2']);
     expect(Object.keys(mergeStores(b, a).writingDrafts ?? {})).toEqual(['p2']);
+  });
+
+  describe('Writing & Speaking work graded on one device while the other still holds the ungraded copy', () => {
+    const T = Date.UTC(2026, 11, 1);
+    const essay = (patch: Partial<WritingAttempt> = {}): WritingAttempt => ({
+      id: 'w1',
+      promptId: 'p1',
+      task: 'task2',
+      mode: 'full',
+      startedAt: T,
+      finishedAt: T + 1000,
+      seconds: 1,
+      text: 'essay',
+      wordCount: 1,
+      ...patch,
+    });
+    const talk = (patch: Partial<SpeakingAttempt> = {}): SpeakingAttempt => ({
+      id: 's1',
+      topicId: 't1',
+      mode: 'part1',
+      parts: [1],
+      startedAt: T,
+      finishedAt: T + 1000,
+      seconds: 1,
+      transcript: [],
+      ...patch,
+    });
+    const wFb = (overall: number) => ({ scores: { overall } }) as WritingFeedback;
+    const sFb = (overall: number) => ({ scores: { overall } }) as SpeakingFeedback;
+
+    it('keeps the grade and the "saved" marks whichever side is merged last', () => {
+      const graded = emptyStore({
+        writingAttempts: [essay({ feedback: wFb(6.5), addedVocab: true })],
+        speakingAttempts: [talk({ feedback: sFb(6), addedMistakes: true, resaid: { a: 5 } })],
+      });
+      const stale = emptyStore({ writingAttempts: [essay()], speakingAttempts: [talk({ resaid: { b: 7 } })] });
+      for (const out of [mergeStores(graded, stale), mergeStores(stale, graded)]) {
+        expect(out.writingAttempts).toHaveLength(1);
+        expect(out.writingAttempts![0]).toMatchObject({ feedback: { scores: { overall: 6.5 } }, addedVocab: true });
+        expect(out.speakingAttempts).toHaveLength(1);
+        expect(out.speakingAttempts![0]).toMatchObject({ feedback: { scores: { overall: 6 } }, addedMistakes: true, resaid: { a: 5, b: 7 } });
+      }
+    });
+
+    it('lets the local grade win when both devices graded the same work', () => {
+      const out = mergeStores(
+        emptyStore({ writingAttempts: [essay({ feedback: wFb(6) })] }),
+        emptyStore({ writingAttempts: [essay({ feedback: wFb(7) })] }),
+      );
+      expect(out.writingAttempts![0].feedback?.scores.overall).toBe(7);
+    });
+
+    it('keeps the review progress of a saved fix instead of an older copy', () => {
+      const fix = (patch: Partial<GrammarMistake>): GrammarMistake => ({
+        id: 'g1',
+        sourceId: 'w1',
+        skill: 'writing',
+        original: 'a',
+        improved: 'b',
+        criterion: 'gra',
+        reasonVi: '',
+        addedAt: T,
+        step: 0,
+        due: T + DAY,
+        ...patch,
+      });
+      const reviewed = emptyStore({ grammarMistakes: [fix({ step: 1, due: T + 4 * DAY })] });
+      const stale = emptyStore({ grammarMistakes: [fix({})] });
+      expect(mergeStores(reviewed, stale).grammarMistakes![0].step).toBe(1);
+      expect(mergeStores(stale, reviewed).grammarMistakes![0].step).toBe(1);
+    });
+
+    it('keeps the further-along draft of the same essay, and a newer sitting over an older one', () => {
+      const d = (text: string, seconds: number, startedAt = T) => ({ promptId: 'p1', mode: 'full' as const, text, stepTexts: [], seconds, startedAt });
+      const store = (x: ReturnType<typeof d>) => emptyStore({ writingDrafts: { p1: x } });
+      const long = store(d('one two three', 600));
+      const short = store(d('one', 60));
+      expect(mergeStores(long, short).writingDrafts!.p1.text).toBe('one two three');
+      expect(mergeStores(short, long).writingDrafts!.p1.text).toBe('one two three');
+      const fresh = store(d('restart', 5, T + DAY));
+      expect(mergeStores(fresh, long).writingDrafts!.p1.text).toBe('restart');
+    });
   });
 
   it('keeps attempts from both devices, in time order', () => {
