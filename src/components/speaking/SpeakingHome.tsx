@@ -3,11 +3,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Mic, Sparkles } from 'lucide-react';
-import { SPEAKING_TOPICS } from '@/lib/speakingTopics';
+import type { CueType } from '@/lib/types';
+import { CUE_LABELS, SPEAKING_TOPICS } from '@/lib/speakingTopics';
 import { speakingBandEstimate, speakingTierOf } from '@/lib/progress';
 import { useStore } from '@/lib/store';
 import { fmtBand } from '@/lib/band';
 import { dayKey, fmtDay } from '@/lib/dates';
+import FilterChip from '../FilterChip';
 import { MascotLoading, SealMascot } from '../Mascots';
 
 const TIERS = ['Part 1 & Part 2 (Warm-up)', 'Part 3 (In-Depth Discussion)', 'Full 3-Part Test (11–14 min)'];
@@ -15,11 +17,18 @@ const TIERS = ['Part 1 & Part 2 (Warm-up)', 'Part 3 (In-Depth Discussion)', 'Ful
 export default function SpeakingHome() {
   const store = useStore();
   const [showAll, setShowAll] = useState(false);
+  const [cue, setCue] = useState<CueType | 'all'>('all');
+  const [freshOnly, setFreshOnly] = useState(false); // chỉ hiện chủ đề chưa nói
   if (!store) return <MascotLoading character="seal" label="Seal is adjusting the mic…" />;
 
   const attempts = store.speakingAttempts ?? [];
   const tier = speakingTierOf(store);
   const band = speakingBandEstimate(store);
+
+  const triedIds = new Set(attempts.map(a => a.topicId));
+  const inCue = SPEAKING_TOPICS.filter(t => cue === 'all' || t.cueType === cue);
+  const freshCount = inCue.filter(t => !triedIds.has(t.id)).length;
+  const topics = freshOnly ? inCue.filter(t => !triedIds.has(t.id)) : inCue;
 
   const latestFor = (topicId: string) => attempts.findLast(a => a.topicId === topicId);
   const sortedAttempts = [...attempts].sort((a, b) => b.finishedAt - a.finishedAt);
@@ -77,36 +86,59 @@ export default function SpeakingHome() {
         </div>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2">
-        {SPEAKING_TOPICS.map(t => {
-          const last = latestFor(t.id);
-          const score = last?.feedback?.scores.overall;
-          const href = last ? `/speaking/${t.id}?attempt=${last.id}` : `/speaking/${t.id}`;
-          return (
-            <Link key={t.id} href={href} className="card group flex flex-col justify-between p-4 transition-colors hover:border-line-strong hover:bg-sunk/40 sm:p-5">
-              <div>
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1 rounded bg-ember-soft px-2 py-0.5 font-semibold text-ember">
-                    <Mic size={11} /> Part 1 · 2 · 3
-                  </span>
-                  {t.book && <span className="rounded bg-sunk px-2 py-0.5 font-medium text-ink-2">Cam {t.book} Test {t.test}</span>}
-                  {score !== undefined && (
-                    <span className="num ml-auto rounded bg-good-soft px-2 py-0.5 font-bold text-good">Band {fmtBand(score)}</span>
-                  )}
+      <section>
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-xs text-muted">Cue card about:</span>
+          <FilterChip on={cue === 'all'} onClick={() => setCue('all')}>
+            Anything ({SPEAKING_TOPICS.length})
+          </FilterChip>
+          {(Object.keys(CUE_LABELS) as CueType[]).map(k => (
+            <FilterChip key={k} on={cue === k} onClick={() => setCue(k)}>
+              {CUE_LABELS[k]}
+            </FilterChip>
+          ))}
+          <span className="mx-1 h-5 w-px bg-line-strong" aria-hidden />
+          <FilterChip on={freshOnly} onClick={() => setFreshOnly(v => !v)}>
+            Not tried yet ({freshCount})
+          </FilterChip>
+        </div>
+
+        {!topics.length && (
+          <p className="rounded-xl border border-dashed border-line-strong p-5 text-sm text-ink-2">
+            You have tried every topic here. Turn off “Not tried yet” to practise one again.
+          </p>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          {topics.map(t => {
+            const last = latestFor(t.id);
+            const score = last?.feedback?.scores.overall;
+            const href = last ? `/speaking/${t.id}?attempt=${last.id}` : `/speaking/${t.id}`;
+            return (
+              <Link key={t.id} href={href} className="card group flex flex-col justify-between p-4 transition-colors hover:border-line-strong hover:bg-sunk/40 sm:p-5">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1 rounded bg-ember-soft px-2 py-0.5 font-semibold text-ember">
+                      <Mic size={11} /> Part 1 · 2 · 3
+                    </span>
+                    {t.book && <span className="rounded bg-sunk px-2 py-0.5 font-medium text-ink-2">Cam {t.book} Test {t.test}</span>}
+                    {score !== undefined && (
+                      <span className="num ml-auto rounded bg-good-soft px-2 py-0.5 font-bold text-good">Band {fmtBand(score)}</span>
+                    )}
+                  </div>
+                  <h3 className="mt-2.5 font-serif text-[18px] leading-snug font-semibold group-hover:text-accent">{t.title}</h3>
+                  <p className="mt-1 text-xs text-ink-2">{t.themeVi}</p>
+                  <p className="mt-2 line-clamp-2 font-serif text-sm text-muted italic">“{t.part2.cueCardTitle}”</p>
                 </div>
-                <h3 className="mt-2.5 font-serif text-[18px] leading-snug font-semibold group-hover:text-accent">{t.title}</h3>
-                <p className="mt-1 text-xs text-ink-2">{t.themeVi}</p>
-                <p className="mt-2 line-clamp-2 font-serif text-sm text-muted italic">“{t.part2.cueCardTitle}”</p>
-              </div>
-              <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-xs text-muted">
-                <span>{t.usefulVocab.length} useful expressions</span>
-                <span className="inline-flex items-center gap-1 font-semibold text-ink-2 group-hover:text-accent">
-                  {last ? 'Review / Practice again' : 'Enter exam room'} <ArrowRight size={13} />
-                </span>
-              </div>
-            </Link>
-          );
-        })}
+                <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-xs text-muted">
+                  <span>{t.usefulVocab.length} useful expressions</span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-ink-2 group-hover:text-accent">
+                    {last ? 'Review / Practice again' : 'Enter exam room'} <ArrowRight size={13} />
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
       </section>
 
       {recent.length > 0 && (

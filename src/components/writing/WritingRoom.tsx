@@ -43,6 +43,8 @@ import { AttemptHistoryButton, AttemptHistoryList } from '../AttemptHistory';
 import { writingHistory } from '@/lib/history';
 import { locateInText, pickFocusFixes, versionOf } from '@/lib/revision';
 import { FixChecklist, RevisedLink, RevisionCompare } from './RevisionPanel';
+import NextStep from '../NextStep';
+import { followUpPrompt, writingLesson } from '@/lib/nextStep';
 
 type Phase = 'intro' | 'writing' | 'review';
 
@@ -397,6 +399,7 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
   }
 
   const fb = attempt?.feedback;
+  const followUp = fb ? followUpPrompt(store, prompt) : null;
   const allW = store.writingAttempts ?? [];
   const parentOf = (a?: WritingAttempt) => (a?.revisionOf ? allW.find(x => x.id === a.revisionOf) : undefined);
   const latestChild = attempt ? allW.filter(x => x.revisionOf === attempt.id).at(-1) : undefined;
@@ -970,6 +973,11 @@ export default function WritingRoom({ prompt, attemptId }: { prompt: WritingProm
                       </ul>
                     )}
                   </div>
+
+                  <NextStep
+                    lesson={writingLesson(store, attempt, prompt)}
+                    practice={followUp && { href: `/writing/${followUp.prompt.id}`, title: followUp.prompt.title, reason: followUp.reason }}
+                  />
                 </>
               )}
 

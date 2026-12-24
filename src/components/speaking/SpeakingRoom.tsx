@@ -74,6 +74,8 @@ import { AttemptHistoryButton, AttemptHistoryList } from '../AttemptHistory';
 import { speakingHistory } from '@/lib/history';
 import { SayAgainFocus, SayAgainProvider, SayAgainRest } from './SayAgain';
 import TopicPrep from './TopicPrep';
+import NextStep from '../NextStep';
+import { followUpTopic, speakingLesson } from '@/lib/nextStep';
 
 type Phase = 'intro' | 'live' | 'review';
 /** ok = đang nối; reconnecting = đang tự nối lại; lost = đã thử hết số lần, chờ người học bấm. */
@@ -1185,6 +1187,7 @@ export default function SpeakingRoom({ topic, attemptId }: { topic: SpeakingTopi
   }
 
   const fb = attempt.feedback;
+  const followUp = fb ? followUpTopic(store, topic, attempt) : null;
 
   const jumpTo = (sec: number) => {
     const el = audioElRef.current;
@@ -1476,6 +1479,11 @@ export default function SpeakingRoom({ topic, attemptId }: { topic: SpeakingTopi
                   ))}
                 </ul>
               </div>
+
+              <NextStep
+                lesson={speakingLesson(store, attempt)}
+                practice={followUp && { href: `/speaking/${followUp.topic.id}`, title: followUp.topic.title, reason: followUp.reason }}
+              />
             </SayAgainProvider>
           )}
         </section>

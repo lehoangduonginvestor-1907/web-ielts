@@ -3,13 +3,15 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Clock, FileText, PenTool, Sparkles } from 'lucide-react';
-import type { WritingPrompt, WritingTaskType } from '@/lib/types';
+import type { WritingCategory, WritingPrompt, WritingTaskType } from '@/lib/types';
 import { WRITING_PROMPTS } from '@/lib/writingPrompts';
+import { CATEGORY_LABELS } from '@/lib/writingScaffolds';
 import { writingBandEstimate, writingTierOf } from '@/lib/progress';
 import { useStore } from '@/lib/store';
 import { usePref } from '@/lib/hooks';
 import { fmtBand } from '@/lib/band';
 import { dayKey, fmtDay } from '@/lib/dates';
+import FilterChip from '../FilterChip';
 import { MascotLoading, SealMascot } from '../Mascots';
 import { MOCK_DRAFT_KEY } from '@/lib/writingMock';
 
@@ -21,7 +23,8 @@ export default function WritingHome() {
   const store = useStore();
   const [taskPref, choose] = usePref<WritingTaskType>(TASK_KEY, 'task2');
   const task: WritingTaskType = taskPref === 'task1' ? 'task1' : 'task2';
-  const [cat, setCat] = useState<string>('all');
+  const [cat, setCat] = useState<WritingCategory | 'all'>('all');
+  const [freshOnly, setFreshOnly] = useState(false); // chỉ hiện đề chưa viết
   const [showAll, setShowAll] = useState(false);
 
   if (!store) return <MascotLoading character="seal" label="Seal is sharpening the pencil…" />;
@@ -31,10 +34,12 @@ export default function WritingHome() {
   const tier = writingTierOf(store);
   const band = writingBandEstimate(store);
 
-  const prompts = WRITING_PROMPTS.filter(p => p.task === task && (cat === 'all' || p.category === cat));
-  const categories = Array.from(
-    new Map(WRITING_PROMPTS.filter(p => p.task === task).map(p => [p.category, p.categoryLabel])).entries(),
-  );
+  const inTask = WRITING_PROMPTS.filter(p => p.task === task);
+  const categories = [...new Set(inTask.map(p => p.category))];
+  const triedIds = new Set(attempts.map(a => a.promptId));
+  const inCat = inTask.filter(p => cat === 'all' || p.category === cat);
+  const freshCount = inCat.filter(p => !triedIds.has(p.id)).length;
+  const prompts = freshOnly ? inCat.filter(p => !triedIds.has(p.id)) : inCat;
 
   const mockDraft = drafts[MOCK_DRAFT_KEY];
   const hasMockDraft = !!mockDraft?.mock && (mockDraft.text.trim().length > 0 || mockDraft.mock.text2.trim().length > 0);
@@ -152,23 +157,25 @@ export default function WritingHome() {
       {/* Filter by prompt type */}
       <section>
         <div className="mb-3 flex flex-wrap items-center gap-1.5">
-          <button
-            onClick={() => setCat('all')}
-            className={`rounded-full border px-3 py-1 text-xs font-semibold ${cat === 'all' ? 'border-ink bg-ink text-paper' : 'border-line-strong bg-surface text-ink-2 hover:bg-sunk'}`}
-          >
-            All types ({WRITING_PROMPTS.filter(p => p.task === task).length})
-          </button>
-          {categories.map(([k, label]) => (
-            <button
-              key={k}
-              onClick={() => setCat(k)}
-              className={`rounded-full border px-3 py-1 text-xs font-semibold ${cat === k ? 'border-ink bg-ink text-paper' : 'border-line-strong bg-surface text-ink-2 hover:bg-sunk'}`}
-            >
-              {label}
-            </button>
+          <FilterChip on={cat === 'all'} onClick={() => setCat('all')}>
+            All types ({inTask.length})
+          </FilterChip>
+          {categories.map(k => (
+            <FilterChip key={k} on={cat === k} onClick={() => setCat(k)}>
+              {CATEGORY_LABELS[k]}
+            </FilterChip>
           ))}
+          <span className="mx-1 h-5 w-px bg-line-strong" aria-hidden />
+          <FilterChip on={freshOnly} onClick={() => setFreshOnly(v => !v)}>
+            Not tried yet ({freshCount})
+          </FilterChip>
         </div>
 
+        {!prompts.length && (
+          <p className="rounded-xl border border-dashed border-line-strong p-5 text-sm text-ink-2">
+            You have tried every prompt here. Turn off “Not tried yet” to rewrite one and beat your last band.
+          </p>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           {prompts.map((p: WritingPrompt) => {
             const last = latestFor(p.id);
