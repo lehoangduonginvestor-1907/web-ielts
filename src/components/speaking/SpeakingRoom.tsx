@@ -1255,7 +1255,7 @@ export default function SpeakingRoom({ topic, attemptId }: { topic: SpeakingTopi
         </Link>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{topic.title}</div>
-          <div className="text-xs text-muted">
+          <div className="truncate text-xs text-muted">
             Speaking Session Review · {fmtDuration(attempt.seconds)} · Session ID:{' '}
             <code className="rounded bg-sunk px-1 py-0.5">{attempt.id}</code>
           </div>
