@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, Clock, FileText, PenTool, X, ZoomIn } from 'luci
 import type { WritingAttempt, WritingMockDraft, WritingTaskType } from '@/lib/types';
 import { deleteWritingDraft, logSeconds, recordWritingAttempt, saveWritingDraft, useStore } from '@/lib/store';
 import { WRITING_PROMPTS, findWritingPrompt } from '@/lib/writingPrompts';
-import { MOCK_DRAFT_KEY, MOCK_SECONDS, MOCK_T1_HINT_SECONDS, mockAttempts, mockPairs, mockWritingBand } from '@/lib/writingMock';
+import { MOCK_DRAFT_KEY, MOCK_SECONDS, MOCK_T1_HINT_SECONDS, mockAttempts, mockPairs, mockWritingBand, suggestPair } from '@/lib/writingMock';
 import { fmtBand } from '@/lib/band';
 import { useStudyTimer } from '@/lib/hooks';
 import { fmtClock, fmtDuration } from '@/lib/dates';
@@ -40,11 +40,10 @@ export default function WritingMockRoom({ mockId }: { mockId?: string }) {
     }
   }
 
-  // Chọn đề: mặc định cặp Cambridge đầu tiên chưa làm thi 60 phút
+  // Chọn đề: mặc định cặp đầu tiên chưa viết đề nào trong đó
   const [t1, setT1] = useState<string | null>(null);
   const [t2, setT2] = useState<string | null>(null);
-  const usedPairs = new Set((store?.writingAttempts ?? []).filter(a => a.mockId).map(a => a.promptId));
-  const fallbackPair = pairs.find(p => !usedPairs.has(p.t1) && !usedPairs.has(p.t2)) ?? pairs[0];
+  const fallbackPair = suggestPair(pairs, store?.writingAttempts ?? []);
   const t1Id = t1 ?? fallbackPair?.t1 ?? t1Options[0]?.id;
   const t2Id = t2 ?? fallbackPair?.t2 ?? t2Options[0]?.id;
 

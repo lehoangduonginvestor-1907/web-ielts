@@ -236,6 +236,8 @@ export interface WritingPrompt {
   title: string;
   book?: number;
   test?: number;
+  /** Đề tự soạn: Task 1 và Task 2 cùng số ghép thành một bài thi 60 phút. */
+  mockSet?: number;
   prompt: string;
   chartSvg?: string;
   chartSummary?: string;
