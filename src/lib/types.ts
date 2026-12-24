@@ -236,6 +236,8 @@ export interface WritingPrompt {
   title: string;
   book?: number;
   test?: number;
+  /** Đề tự soạn: Task 1 và Task 2 cùng số ghép thành một bài thi 60 phút. */
+  mockSet?: number;
   prompt: string;
   chartSvg?: string;
   chartSummary?: string;
@@ -321,10 +323,14 @@ export type SpeakingPartNum = 1 | 2 | 3;
 
 export type SpeakingMode = 'part1' | 'part2' | 'part3' | 'full';
 
+/** Thẻ Part 2 hỏi về cái gì; mỗi loại có cách kể khác nhau. */
+export type CueType = 'person' | 'place' | 'thing' | 'experience' | 'activity';
+
 export interface SpeakingTopic {
   id: string;
   title: string;
   themeVi: string;
+  cueType: CueType;
   book?: number;
   test?: number;
   part1: { topic: string; questions: string[] };
@@ -400,6 +406,8 @@ export interface SpeakingAttempt {
   feedback?: SpeakingFeedback;
   addedVocab?: boolean;
   addedMistakes?: boolean;
+  /** Câu sửa đã nói lại: khoá của câu (fixKey trong lib/sayAgain.ts) → lần nói gần nhất. Bản ghi âm chỉ nằm trên máy đã ghi. */
+  resaid?: Record<string, number>;
 }
 
 export interface GrammarMistake {

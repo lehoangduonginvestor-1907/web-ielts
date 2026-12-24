@@ -22,8 +22,9 @@ npm run dev -- -p 3100   # http://localhost:3100
 - **Sổ lỗi** (`/mistakes`): câu sai quay lại sau 1 → 3 → 7 ngày, đúng 3 lần thì gạch; gắn lý do sai và xem thống kê.
 - **Từ vựng** (`/vocab`): thẻ từ lấy từ bài, ôn kiểu SM-2, phát âm bằng giọng có sẵn của trình duyệt.
 - **Kỹ năng** (`/skills`): 24 bài học cách làm từng dạng câu (Reading, Listening, Writing, Speaking) kèm câu thử nhanh, và kho luyện theo dạng.
-- **Writing** (`/writing`): đề Task 1 và Task 2 theo ba chế độ (viết theo đoạn có gợi ý, viết tự do, thi thử 20/40 phút). AI chấm bốn tiêu chí, chỉ ra câu cần sửa ngay trong bài, viết lại đoạn lên một band và gợi ý từ vựng.
-- **Speaking** (`/speaking`): thi thử với giám khảo Gemini Live (nói chuyện trực tiếp), ghi âm cả buổi rồi AI nghe bản ghi để chấm bốn tiêu chí.
+- **Writing** (`/writing`): 16 đề Task 1 và 16 đề Task 2 theo ba chế độ (viết theo đoạn có gợi ý riêng cho từng dạng đề, viết tự do, thi thử 20/40 phút), và 16 bài thi đủ 60 phút. AI chấm bốn tiêu chí, chỉ ra câu cần sửa ngay trong bài, viết lại đoạn lên một band và gợi ý từ vựng.
+- **Speaking** (`/speaking`): 24 chủ đề, thi thử với giám khảo Gemini Live (nói chuyện trực tiếp, tự nối lại khi rớt mạng hoặc khi hết 10 phút của một kết nối), ghi âm cả buổi rồi AI nghe bản ghi để chấm bốn tiêu chí. Mỗi câu cần sửa có vòng "nói lại": nghe đoạn gốc, nghe câu mẫu, tự ghi âm và nghe so hai bản (app không chấm phát âm; bản ghi chỉ nằm trên máy, chỉ dấu "đã nói lại" được đồng bộ).
+- Có điểm rồi thì trang kết quả Writing và Speaking gợi ý một bài học theo tiêu chí thấp nhất và một đề cùng dạng (`src/lib/nextStep.ts`). Đề tự soạn nằm ở `src/lib/writingBank.ts` và `src/lib/speakingBank.ts`; biểu đồ vẽ từ số liệu bằng `src/lib/chartSvg.ts`.
 - **Nhật ký** (`/journal`): lịch nhiệt 18 tuần, phút học 14 ngày, tâm trạng, ghi chú, mốc thành tích; cài đặt và sao lưu/khôi phục dữ liệu.
 - **Người kèm** (`/coach`): xem tiến độ của người học và để lại lời nhắn (khi đăng nhập bằng mã người kèm).
 

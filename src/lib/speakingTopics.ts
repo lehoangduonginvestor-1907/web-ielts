@@ -1,12 +1,14 @@
-import type { SpeakingTopic } from './types';
+import { ORIGINAL_TOPICS } from './speakingBank';
+import type { CueType, SpeakingTopic } from './types';
 
 // IELTS Speaking topic bank (full 3-part sets modelled on Cambridge & frequent exam themes).
 
-export const SPEAKING_TOPICS: SpeakingTopic[] = [
+const BASE_TOPICS: SpeakingTopic[] = [
   {
     id: 's-c17t1',
     title: 'History & Outdoor Adventure',
     themeVi: 'History · Outdoor Activities & Risk-Taking',
+    cueType: 'place',
     book: 17,
     test: 1,
     part1: {
@@ -53,6 +55,7 @@ export const SPEAKING_TOPICS: SpeakingTopic[] = [
     id: 's-c17t2',
     title: 'Reading & Dream Cities',
     themeVi: 'Reading Habits · Dream Cities & Urbanization',
+    cueType: 'place',
     book: 17,
     test: 2,
     part1: {
@@ -99,6 +102,7 @@ export const SPEAKING_TOPICS: SpeakingTopic[] = [
     id: 's-c17t3',
     title: 'Sharing & Helping Others',
     themeVi: 'Sharing · Helping a Child & Community Spirit',
+    cueType: 'experience',
     book: 17,
     test: 3,
     part1: {
@@ -145,6 +149,7 @@ export const SPEAKING_TOPICS: SpeakingTopic[] = [
     id: 's-c17t4',
     title: 'Maps, Cinema & Role Models',
     themeVi: 'Maps & Directions · Admired Actors & Media Influence',
+    cueType: 'person',
     book: 17,
     test: 4,
     part1: {
@@ -191,6 +196,7 @@ export const SPEAKING_TOPICS: SpeakingTopic[] = [
     id: 's-tech',
     title: 'Everyday Technology & AI',
     themeVi: 'Tech Apps · Essential Devices & Artificial Intelligence',
+    cueType: 'thing',
     part1: {
       topic: 'Technology & Apps',
       questions: [
@@ -235,6 +241,7 @@ export const SPEAKING_TOPICS: SpeakingTopic[] = [
     id: 's-env',
     title: 'Nature, Weather & Environment',
     themeVi: 'Weather · Quiet Places & Environmental Protection',
+    cueType: 'place',
     part1: {
       topic: 'Weather & Nature',
       questions: [
@@ -278,6 +285,7 @@ export const SPEAKING_TOPICS: SpeakingTopic[] = [
     id: 's-edu',
     title: 'Learning & Education',
     themeVi: 'Study Habits · Long-Term Skills & Education',
+    cueType: 'activity',
     part1: {
       topic: 'Study & Routine',
       questions: [
@@ -321,6 +329,7 @@ export const SPEAKING_TOPICS: SpeakingTopic[] = [
     id: 's-health',
     title: 'Sports, Fitness & Wellbeing',
     themeVi: 'Sports · Physical Health & Public Wellbeing',
+    cueType: 'activity',
     part1: {
       topic: 'Fitness & Daily Habits',
       questions: [
@@ -364,6 +373,7 @@ export const SPEAKING_TOPICS: SpeakingTopic[] = [
     id: 's-money',
     title: 'Shopping, Saving & Consumerism',
     themeVi: 'Shopping · Saving for Something Special & Consumer Culture',
+    cueType: 'thing',
     part1: {
       topic: 'Shopping Habits',
       questions: [
@@ -407,6 +417,7 @@ export const SPEAKING_TOPICS: SpeakingTopic[] = [
     id: 's-culture',
     title: 'Festivals, Hometown & Traditions',
     themeVi: 'Hometown · Traditional Festivals & Cultural Heritage',
+    cueType: 'experience',
     part1: {
       topic: 'Hometown & Festivals',
       questions: [
@@ -447,6 +458,17 @@ export const SPEAKING_TOPICS: SpeakingTopic[] = [
     ],
   },
 ];
+
+/** Chủ đề mới xếp sau: gợi ý bài tiếp theo đi theo thứ tự này. */
+export const SPEAKING_TOPICS: SpeakingTopic[] = [...BASE_TOPICS, ...ORIGINAL_TOPICS];
+
+export const CUE_LABELS: Record<CueType, string> = {
+  person: 'A person',
+  place: 'A place',
+  thing: 'A thing or idea',
+  experience: 'An experience',
+  activity: 'An activity or skill',
+};
 
 export function findSpeakingTopic(id: string): SpeakingTopic | undefined {
   return SPEAKING_TOPICS.find(t => t.id === id);

@@ -140,7 +140,7 @@ function speakingJsonTemplate(attemptId: string): string {
     {
       "at": "m:ss",
       "original": "Exactly what the candidate said as heard (max ~35 words)",
-      "improved": "Natural spoken English one band above (or stress/sound guidance for 'p')",
+      "improved": "Natural spoken English one band above (for 'p': the sentence with the right words only, ready to read aloud; put stress/sound guidance in reasonVi)",
       "criterion": "fc | lr | gra | p",
       "reasonVi": "Concise English explanation of the issue and why the improved version works better.",
       "errorPattern": "Short English label (e.g. Past tense error, Dropped final -s, Word stress, Word-search hesitation)"

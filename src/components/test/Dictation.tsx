@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Headphones, RotateCcw, X } from 'lucide-react';
 import { logSeconds } from '@/lib/store';
+import { useStudyTimer } from '@/lib/hooks';
 import { compareDictation, type DictOp } from '@/lib/dictation';
 
 export interface DictationItem {
@@ -22,15 +23,10 @@ export default function Dictation({ items, onClose }: { items: DictationItem[]; 
   const [plays, setPlays] = useState(0);
   const audio = useRef<HTMLAudioElement>(null);
   const stopAt = useRef(0);
-  const opened = useRef(0);
   const item = items[idx];
 
   // Tính thời gian luyện vào phút học trong ngày
-  useEffect(() => {
-    const t0 = Date.now();
-    opened.current = t0;
-    return () => logSeconds((Date.now() - t0) / 1000);
-  }, []);
+  useStudyTimer(true, logSeconds);
 
   const play = () => {
     const el = audio.current;

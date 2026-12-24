@@ -1,4 +1,6 @@
 import type { WritingPrompt } from './types';
+import { ORIGINAL_PROMPTS } from './writingBank';
+import { scaffoldFor } from './writingScaffolds';
 
 // IELTS Writing prompt bank (Task 1 & Task 2) with paragraph scaffolds,
 // custom SVG charts/diagrams, topic vocabulary, and Band 7.5 model essays.
@@ -178,69 +180,7 @@ const TABLE_SUBWAY_SVG = `<svg viewBox="0 0 680 280" xmlns="http://www.w3.org/20
   </g>
 </svg>`;
 
-const TASK1_SCAFFOLD = [
-  {
-    id: 'intro',
-    label: '1. Introduction',
-    hint: 'Paraphrase the prompt in 1–2 sentences: state what the visual shows, where, and over what time period.',
-    starters: ['The given diagrams illustrate...', 'The chart compares the percentage of...', 'The table provides data regarding...'],
-    minWords: 22,
-  },
-  {
-    id: 'overview',
-    label: '2. Overview (Essential)',
-    hint: 'Highlight the 2 most noticeable big-picture features (overall trends or largest contrasts) without citing specific figures.',
-    starters: ['Overall, it is clear that...', 'In general, the most noticeable trend is that...', 'Overall, significant changes are planned...'],
-    minWords: 32,
-  },
-  {
-    id: 'body1',
-    label: '3. Body 1 (Key Group 1)',
-    hint: 'Describe the first group of data or area in detail, backing up comparisons with accurate figures.',
-    starters: ['Looking at the details, ...', 'In terms of ..., the figure stood at...', 'To the north of the area, ...'],
-    minWords: 48,
-  },
-  {
-    id: 'body2',
-    label: '4. Body 2 (Key Group 2)',
-    hint: 'Cover the remaining categories or stages, highlighting contrasts, intersections, or final outcomes.',
-    starters: ['By contrast, ...', 'Turning to the remaining categories, ...', 'In the subsequent stages, ...'],
-    minWords: 48,
-  },
-];
-
-const TASK2_SCAFFOLD = [
-  {
-    id: 'intro',
-    label: '1. Introduction',
-    hint: 'Sentence 1: Paraphrase the topic context. Sentence 2: Directly answer the question or state your thesis clearly.',
-    starters: ['In recent years, ... has sparked considerable debate.', 'While some argue that..., I believe that...', 'This essay will examine the reasons behind...'],
-    minWords: 35,
-  },
-  {
-    id: 'body1',
-    label: '2. Body 1 (Main Argument 1 — PEEL)',
-    hint: 'Point (topic sentence) → Explain (why/mechanism) → Example (concrete illustration) → Link back to your thesis.',
-    starters: ['On the one hand, there are compelling reasons why...', 'One primary factor driving this trend is that...', 'To illustrate, ...'],
-    minWords: 85,
-  },
-  {
-    id: 'body2',
-    label: '3. Body 2 (Main Argument 2 — PEEL)',
-    hint: 'Develop the opposing view or your stronger argument following the same PEEL structure.',
-    starters: ['On the other hand, I would contend that...', 'Furthermore, effective solutions require...', 'For instance, ...'],
-    minWords: 85,
-  },
-  {
-    id: 'conclusion',
-    label: '4. Conclusion',
-    hint: 'Restate your position and summarize your two main ideas in fresh words. Do not introduce new arguments.',
-    starters: ['In conclusion, although..., I firmly believe that...', 'To sum up, this issue stems from..., and can be addressed by...'],
-    minWords: 30,
-  },
-];
-
-export const WRITING_PROMPTS: WritingPrompt[] = [
+const BASE_PROMPTS: WritingPrompt[] = [
   // ---- TASK 1 ----
   {
     id: 'w-c17t1-t1',
@@ -257,7 +197,7 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
       'Present map: River along the north; farmland in the northwest; north-south road connecting to a roundabout and east-west main road; four factories east of the north-south road. Future plan: all factories demolished; bridge built across the river; new housing areas built north of the river (west and east with playground) and west of the north-south road; smaller roundabout added midway; shops south-west of the inner area; medical centre south of the main housing block; school in the east.',
     minWords: 150,
     recommendedMinutes: 20,
-    scaffold: TASK1_SCAFFOLD,
+    scaffold: scaffoldFor('task1', 'map'),
     sampleBand7:
       'The two maps illustrate the current layout of the Norbiton industrial site and the proposed redevelopment plans for the area in the future.\n\nOverall, the site is set to undergo a complete transformation from an industrial zone into a predominantly residential neighbourhood, with all existing factories demolished to make way for housing and community facilities.\n\nCurrently, the area is bordered by a river to the north, with farmland occupying the north-western corner. A vertical road runs southward from the river to a roundabout connecting with the main east-west road. All four existing factories are clustered to the east of this vertical road.\n\nUnder the future plan, the factories and farmland will be cleared entirely. A bridge will be constructed over the river, leading north to newly built housing and a playground. Inside the central area, additional housing will replace the western farmland, supported by a smaller roundabout, shops, a medical centre, and a school in the east.',
     keyVocab: [
@@ -282,7 +222,7 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
       'Sources (£ millions): National Government 175.5 (2017) -> 177.8 (2018); Local Taxes 91.2 -> 102.3; Other sources (grants) 38.0 -> 38.5; Total 304.7 -> 318.6. Expenditure (%): Salaries 75% (2017) -> 69% (2018); Technology 8% -> 14%; Buildings & Transport stayed at 17% in both years.',
     minWords: 150,
     recommendedMinutes: 20,
-    scaffold: TASK1_SCAFFOLD,
+    scaffold: scaffoldFor('task1', 'table'),
     sampleBand7:
       'The table details the funding sources for a British police force in 2017 and 2018, while the bar charts compare how the budget was allocated across three expenditure categories.\n\nOverall, the total police budget rose modestly over the two-year period, driven primarily by local taxes. In terms of spending, staff salaries consistently consumed the vast majority of funds, though the share devoted to technology nearly doubled.\n\nIn 2017, total revenue stood at £304.7 million, increasing to £318.6 million in 2018. National government funding remained the largest contributor, edging up slightly from £175.5 million to £177.8 million. Meanwhile, income from local taxes saw the sharpest growth, rising by over £11 million to £102.3 million, whereas other grants stayed almost flat around £38 million.\n\nRegarding distribution, officers and staff salaries fell from 75% in 2017 to 69% in 2018. Conversely, spending on technology surged from 8% to 14%, while buildings and transport remained unchanged at 17%.',
     keyVocab: [
@@ -307,9 +247,9 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
       'Weekly household income shares (%): Food dropped from 35% (1968) to 17% (2018). Housing rose from 10% to 19%. Leisure surged from 9% to 22% (highest in 2018). Transport increased from 8% to 14%. Clothing & Footwear halved from 10% to 5%. Fuel & Power fell slightly from 6% to 4%.',
     minWords: 150,
     recommendedMinutes: 20,
-    scaffold: TASK1_SCAFFOLD,
+    scaffold: scaffoldFor('task1', 'bar'),
     sampleBand7:
-      'The bar chart compares the proportion of weekly income that households in a particular nation allocated to six categories in 1968 and 2018.\n\nOverall, spending patterns shifted markedly over the half-century: while food dominated budgets in 1968, leisure and housing became the leading areas of expenditure by 2018.\n\nIn 1968, food accounted for 35% of weekly income, more than triple the share of any other item. By 2018, however, this figure had more than halved to 17%. Similarly, proportions spent on clothing and footwear fell by half from 10% to 5%, and fuel and power declined slightly from 6% to 4%.\n\nIn contrast, expenditure on non-essential and accommodation items grew substantially. Leisure experienced the steepest rise, jumping from 9% in 1968 to 22% in 2018 to become the largest single category. Housing nearly doubled from 10% to 19%, while transport rose from 8% to 14%.',
+      'The bar chart compares the proportion of weekly income that households in a particular nation allocated to six categories in 1968 and 2018.\n\nOverall, spending patterns shifted markedly over the half-century: while food dominated budgets in 1968, leisure and housing became the leading areas of expenditure by 2018.\n\nIn 1968, food accounted for 35% of weekly income, more than triple the share of any other item. By 2018, however, this figure had more than halved to 17%. Similarly, proportions spent on clothing and footwear fell by half from 10% to 5%, and fuel and power declined slightly from 6% to 4%.\n\nIn contrast, expenditure on non-essential and accommodation items grew substantially. Leisure experienced the steepest rise, jumping from 9% in 1968 to 22% in 2018 to become the largest single category. Housing nearly doubled from 10% to 19%, while transport rose from 8% to 14%. Taken together, leisure and housing absorbed over 40% of the weekly budget in 2018, compared with less than a fifth in 1968.',
     keyVocab: [
       { word: 'proportion of', pos: 'n.phr', vi: 'share or percentage of a whole', context: 'The chart compares the proportion of weekly income spent on six items.' },
       { word: 'more than halve', pos: 'v.phr', vi: 'drop by more than 50 percent', context: 'The figure for food more than halved over the period.' },
@@ -332,9 +272,9 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
       'Openings: started at ~8,500 in 2011, plunged to ~4,000 in 2012, recovered to ~6,000 in 2014, then fell back to ~4,000 (2015–2017) and ended at ~3,000 in 2018. Closures: started at ~6,400 in 2011, fluctuated between ~6,000 and ~7,200 (peaking in 2013 & 2015), dropped sharply to ~5,100 in 2016, and ended around ~5,000 in 2018.',
     minWords: 150,
     recommendedMinutes: 20,
-    scaffold: TASK1_SCAFFOLD,
+    scaffold: scaffoldFor('task1', 'line'),
     sampleBand7:
-      'The line graph tracks annual shop closures and openings in one country over an eight-year period from 2011 to 2018.\n\nOverall, both figures saw an overall downward trend, with shop openings declining much more sharply than closures. From 2012 onwards, closures consistently outnumbered new openings.\n\nIn 2011, approximately 8,500 new shops opened, outstripping closures at around 6,400. However, openings plummeted by more than half to roughly 4,000 in 2012. Although they rebounded to about 6,000 by 2014, the figure fell back to 4,000 in 2015 and ended at a low of around 3,000 in 2018.\n\nMeanwhile, shop closures fluctuated more moderately between 6,000 and just over 7,000 from 2011 to 2015, reaching their highest levels in 2013 and 2015. Thereafter, closures dropped markedly to around 5,100 in 2016 and remained steady near 5,000 until 2018.',
+      'The line graph tracks annual shop closures and openings in one country over an eight-year period from 2011 to 2018.\n\nOverall, both figures followed a downward trend, with shop openings declining much more sharply than closures. From 2012 onwards, closures consistently outnumbered new openings.\n\nIn 2011, approximately 8,500 new shops opened, outstripping closures at around 6,400. However, openings plummeted by more than half to roughly 4,000 in 2012. Although they rebounded to about 6,000 by 2014, the figure fell back to 4,000 in 2015 and ended at a low of around 3,000 in 2018.\n\nMeanwhile, shop closures fluctuated more moderately between 6,000 and just over 7,000 from 2011 to 2015, reaching their highest levels in 2013 and 2015. Thereafter, closures dropped markedly to around 5,100 in 2016 and remained steady near 5,000 until 2018. As a result, by the end of the period roughly 2,000 more shops were closing each year than were opening, the reverse of the situation in 2011.',
     keyVocab: [
       { word: 'outnumber', pos: 'v', vi: 'be greater in quantity or count than', context: 'From 2012 onwards, closures consistently outnumbered new openings.' },
       { word: 'plummet', pos: 'v', vi: 'fall steeply and suddenly', context: 'Shop openings plummeted by more than half in 2012.' },
@@ -344,6 +284,7 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
   },
   {
     id: 'w-process-01',
+    mockSet: 1,
     task: 'task1',
     category: 'process',
     categoryLabel: 'Process Diagram',
@@ -355,9 +296,9 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
       '8-step linear recycling cycle: (1) Disposal of used bottles into recycling bins -> (2) Collection by trucks to recycling plant -> (3) Manual sorting by colour & plastic type -> (4) Compression into large blocks -> (5) Crushing into small plastic flakes -> (6) Washing and drying flakes -> (7) Melting and forming raw pellets -> (8) Manufacturing new plastic products.',
     minWords: 150,
     recommendedMinutes: 20,
-    scaffold: TASK1_SCAFFOLD,
+    scaffold: scaffoldFor('task1', 'process'),
     sampleBand7:
-      'The diagram outlines the sequential stages involved in recycling used plastic bottles into new commercial products.\n\nOverall, this man-made linear process comprises eight main stages, progressing from waste collection and sorting to mechanical processing and remoulding into usable raw material.\n\nInitially, discarded plastic bottles are placed in dedicated recycling bins before being collected by trucks and transported to a processing facility. Upon arrival, the bottles undergo manual sorting according to colour and plastic grade to ensure purity. Next, the sorted items are compressed into large, dense blocks for easier handling.\n\nIn the subsequent phase, these blocks are fed into a crusher to produce tiny plastic flakes, which are thoroughly washed and dried to remove impurities. Once clean, the flakes are melted down and shaped into pellets. Finally, these recycled pellets serve as raw material to manufacture brand-new products.',
+      'The diagram outlines the sequential stages involved in recycling used plastic bottles into new commercial products.\n\nOverall, this man-made linear process comprises eight main stages, progressing from waste collection and sorting to mechanical processing and remoulding into usable raw material.\n\nInitially, discarded plastic bottles are placed in dedicated recycling bins before being collected by trucks and transported to a processing facility. Upon arrival, the bottles undergo manual sorting according to colour and plastic grade to ensure purity. Next, the sorted items are compressed into large, dense blocks for easier handling.\n\nIn the subsequent phase, these blocks are fed into a crusher to produce tiny plastic flakes, which are thoroughly washed and dried to remove impurities. Once clean, the flakes are melted down and shaped into pellets. Finally, these recycled pellets serve as raw material to manufacture brand-new products. The sequence therefore turns items that people have thrown away into goods that are ready to be used again.',
     keyVocab: [
       { word: 'sequential stages', pos: 'n.phr', vi: 'steps occurring in a fixed logical order', context: 'The diagram outlines eight sequential stages of recycling.' },
       { word: 'remove impurities', pos: 'v.phr', vi: 'clean out dirt or unwanted contaminants', context: 'The crushed flakes are washed thoroughly to remove impurities.' },
@@ -367,6 +308,7 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
   },
   {
     id: 'w-table-01',
+    mockSet: 2,
     task: 'task1',
     category: 'table',
     categoryLabel: 'Table',
@@ -378,7 +320,7 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
       'London (1863, 394 km, 775m passengers/year); Paris (1900, 199 km, 1,191m); Tokyo (1927, 155 km, 1,927m); Washington DC (1976, 126 km, 144m); Kyoto (1981, 11 km, 45m); Los Angeles (2001, 28 km, 50m).',
     minWords: 150,
     recommendedMinutes: 20,
-    scaffold: TASK1_SCAFFOLD,
+    scaffold: scaffoldFor('task1', 'table'),
     sampleBand7:
       'The table compares six major cities in terms of the opening dates, route lengths, and annual passenger numbers of their underground railway networks.\n\nOverall, the three older systems in London, Paris, and Tokyo are substantially larger and far busier than the newer networks in Washington DC, Kyoto, and Los Angeles. Notably, Tokyo serves the largest volume of passengers despite having a shorter track than London or Paris.\n\nLondon boasts the oldest and most extensive network, having opened in 1863 and spanning 394 km, serving 775 million riders annually. Paris, built in 1900, covers roughly half London’s length at 199 km yet carries significantly more commuters at 1,191 million. Tokyo’s system (1927), though measuring only 155 km, handles a record 1,927 million passengers per year.\n\nConversely, the three networks established after 1975 are much smaller. Washington DC operates 126 km with 144 million annual riders, whereas Kyoto (11 km) and Los Angeles (28 km) carry just 45 and 50 million passengers respectively.',
     keyVocab: [
@@ -393,8 +335,8 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
   {
     id: 'w-c17t1-t2',
     task: 'task2',
-    category: 'opinion',
-    categoryLabel: 'Opinion (Advantages / Disadvantages)',
+    category: 'advantages',
+    categoryLabel: 'Advantages / Disadvantages',
     title: 'Taking Risks in Professional and Personal Life',
     book: 17,
     test: 1,
@@ -402,9 +344,9 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
       'It is important for people to take risks, both in their professional lives and their personal lives.\n\nDo you think the advantages of taking risks outweigh the disadvantages?',
     minWords: 250,
     recommendedMinutes: 40,
-    scaffold: TASK2_SCAFFOLD,
+    scaffold: scaffoldFor('task2', 'advantages'),
     sampleBand7:
-      'Taking calculated risks is often viewed as essential for growth in both career and personal development. Although stepping into uncertainty carries clear downsides such as financial loss or emotional stress, I firmly believe the long-term benefits far outweigh these drawbacks.\n\nOn the one hand, reckless risk-taking can expose individuals to severe setbacks. In professional life, quitting a stable job to launch a business without adequate preparation may lead to debt and prolonged anxiety. Similarly, making impulsive personal decisions—such as relocating abroad without researching the local job market—can isolate people from their support networks. Therefore, risks undertaken without foresight clearly threaten stability.\n\nOn the other hand, measured risks drive progress, innovation, and self-confidence. Professionally, employees who volunteer for unfamiliar projects or switch industries often acquire rare skills and accelerate their promotion prospects. For example, many successful founders had to leave secure corporate roles before discovering viable business ideas. On a personal level, embracing unfamiliar experiences helps individuals overcome self-doubt and build resilience that cannot be gained inside a comfort zone.\n\nIn conclusion, while poorly planned risks can result in financial or emotional harm, the rewards of taking thoughtful risks—namely career advancement and personal resilience—are significantly greater.',
+      'Taking calculated risks is often viewed as essential for growth in both career and personal development. Although stepping into uncertainty carries clear downsides such as financial loss or emotional stress, I firmly believe the long-term benefits far outweigh these drawbacks.\n\nOn the one hand, reckless risk-taking can expose individuals to severe setbacks. In professional life, quitting a stable job to launch a business without adequate preparation may lead to debt and prolonged anxiety. Similarly, making impulsive personal decisions—such as relocating abroad without researching the local job market—can isolate people from their support networks. Those with children or elderly parents have even more to lose, because the consequences of a failed gamble are shared by the whole family. Therefore, risks undertaken without foresight clearly threaten stability.\n\nOn the other hand, measured risks drive progress, innovation, and self-confidence. Professionally, employees who volunteer for unfamiliar projects or switch industries often acquire rare skills and accelerate their promotion prospects. For example, many successful founders had to leave secure corporate roles before discovering viable business ideas. On a personal level, embracing unfamiliar experiences helps individuals overcome self-doubt and build resilience that cannot be gained inside a comfort zone. Even when such attempts fail, they usually teach lessons that make the next decision a wiser one. A person who never takes any risk, by contrast, may avoid failure but is also likely to look back with regret at the opportunities he or she has missed.\n\nIn conclusion, while poorly planned risks can result in financial or emotional harm, the rewards of taking thoughtful risks—namely career advancement and personal resilience—are significantly greater.',
     keyVocab: [
       { word: 'calculated risk', pos: 'n.phr', vi: 'a risk taken after carefully weighing possible outcomes', context: 'Taking calculated risks is essential for long-term career growth.' },
       { word: 'outweigh the drawbacks', pos: 'v.phr', vi: 'be more significant than the disadvantages', context: 'The personal and professional benefits outweigh the drawbacks.' },
@@ -424,9 +366,9 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
       'Some children spend hours every day on their smartphones.\n\nWhy is this the case? Do you think this is a positive or a negative development?',
     minWords: 250,
     recommendedMinutes: 40,
-    scaffold: TASK2_SCAFFOLD,
+    scaffold: scaffoldFor('task2', 'two_part'),
     sampleBand7:
-      'It is increasingly common to see young children spending several hours a day glued to smartphone screens. This trend stems mainly from algorithmic app design and busy parenting schedules, and despite minor educational benefits, I consider it a largely negative development.\n\nTwo key factors explain children’s excessive screen time. Firstly, social media and gaming platforms are engineered to trigger instant dopamine rewards through endless short videos and notifications, making it hard for young users with developing self-control to stop. Secondly, overworked parents frequently hand smartphones to children as a convenient digital babysitter during meals or commutes, inadvertently reinforcing daily dependency.\n\nAlthough smartphones provide quick access to language apps and educational videos, the harms to physical and mental wellbeing are far more concerning. Prolonged sedentary screen use contributes to poor posture, eye strain, and sleep disruption caused by blue light. Furthermore, replacing face-to-face play with virtual interaction can hinder social skills and shorten attention spans, leaving children struggling to focus on traditional classroom tasks.\n\nIn conclusion, children’s heavy smartphone use is driven by addictive app design and parental convenience. Because it impairs physical health, sleep, and real-world social development, it should be viewed as an overwhelmingly negative trend.',
+      'It is increasingly common to see young children spending several hours a day glued to smartphone screens. This trend stems mainly from algorithmic app design and busy parenting schedules, and despite minor educational benefits, I consider it a largely negative development.\n\nTwo key factors explain children’s excessive screen time. Firstly, social media and gaming platforms are engineered to trigger instant dopamine rewards through endless short videos and notifications, making it hard for young users with developing self-control to stop. Secondly, overworked parents frequently hand smartphones to children as a convenient digital babysitter during meals or commutes, inadvertently reinforcing daily dependency. Children also copy what they see: if the adults around them check their phones constantly, they naturally regard this as normal behaviour.\n\nAlthough smartphones provide quick access to language apps and educational videos, the harms to physical and mental wellbeing are far more concerning. Prolonged sedentary screen use contributes to poor posture, eye strain, and sleep disruption caused by blue light. Furthermore, replacing face-to-face play with virtual interaction can hinder social skills and shorten attention spans, leaving children struggling to focus on traditional classroom tasks. There is also the danger of contact with strangers, cyberbullying and content that is unsuitable for their age, which parents cannot easily monitor on a small personal screen. A few hours of educational use each week can hardly make up for these disadvantages.\n\nIn conclusion, children’s heavy smartphone use is driven by addictive app design and parental convenience. Because it impairs physical health, sleep, and real-world social development, it should be viewed as an overwhelmingly negative trend.',
     keyVocab: [
       { word: 'excessive screen time', pos: 'n.phr', vi: 'too many hours spent looking at digital screens', context: 'Two major factors drive children’s excessive screen time.' },
       { word: 'develop self-control', pos: 'v.phr', vi: 'build the discipline to regulate impulses', context: 'Children are still developing self-control against addictive feeds.' },
@@ -446,9 +388,9 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
       'Some people believe that professionals, such as doctors and engineers, should be required to work in the country where they did their training. Others believe they should be free to work in another country if they wish.\n\nDiscuss both views and give your own opinion.',
     minWords: 250,
     recommendedMinutes: 40,
-    scaffold: TASK2_SCAFFOLD,
+    scaffold: scaffoldFor('task2', 'discussion'),
     sampleBand7:
-      'Whether skilled graduates such as doctors and engineers should be obligated to serve in the nation that trained them remains a contentious issue. While compelling professionals to stay helps protect domestic public services, I believe individuals should retain the freedom to work abroad, provided reasonable incentives are used instead of strict bans.\n\nSupporters of mandatory domestic service emphasize public investment and brain drain. In many countries, university education—especially medical school—is heavily subsidized by taxpayers. When top graduates emigrate immediately for higher salaries, local hospitals and infrastructure projects suffer acute skill shortages. Requiring graduates to work locally for a few years seems a fair return on national investment.\n\nHowever, restricting labour mobility infringes on personal autonomy and can backfire on career quality. Doctors and engineers often seek overseas posts to access advanced research equipment, specialized training, and better working conditions. Forcing unwilling professionals to remain in under-resourced workplaces may lower motivation and service quality. Instead, governments can retain talent more effectively by improving pay, upgrading facilities, or offering loan forgiveness for local service.\n\nIn conclusion, although protecting domestic workforces against brain drain is vital, freedom of movement should be respected. Positive incentives, rather than legal restrictions, offer a fairer and more sustainable solution.',
+      'Whether skilled graduates such as doctors and engineers should be obligated to serve in the nation that trained them remains a contentious issue. While compelling professionals to stay helps protect domestic public services, I believe individuals should retain the freedom to work abroad, provided reasonable incentives are used instead of strict bans.\n\nSupporters of mandatory domestic service emphasize public investment and brain drain. In many countries, university education—especially medical school—is heavily subsidized by taxpayers. When top graduates emigrate immediately for higher salaries, local hospitals and infrastructure projects suffer acute skill shortages. Requiring graduates to work locally for a few years seems a fair return on national investment. The local population, after all, paid for these skills and has a reasonable claim to benefit from them.\n\nHowever, restricting labour mobility infringes on personal autonomy and can backfire on career quality. Doctors and engineers often seek overseas posts to access advanced research equipment, specialized training, and better working conditions. Forcing unwilling professionals to remain in under-resourced workplaces may lower motivation and service quality. Instead, governments can retain talent more effectively by improving pay, upgrading facilities, or offering loan forgiveness for local service. Freedom to leave can even benefit the home country, since many professionals return after several years with new knowledge and international contacts that they would never have gained otherwise. This may improve hospitals and industries far more than a legal obligation could.\n\nIn conclusion, although protecting domestic workforces against brain drain is vital, freedom of movement should be respected. Positive incentives, rather than legal restrictions, offer a fairer and more sustainable solution.',
     keyVocab: [
       { word: 'brain drain', pos: 'n.phr', vi: 'emigration of highly skilled workers to other countries', context: 'Developing nations often suffer from severe brain drain.' },
       { word: 'heavily subsidized', pos: 'adj.phr', vi: 'largely funded by public or government money', context: 'Medical degrees are heavily subsidized by taxpayers.' },
@@ -468,9 +410,9 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
       'Nowadays, a growing number of people with health problems are trying alternative medicines and treatments instead of visiting their usual doctor.\n\nDo you think this is a positive or a negative development?',
     minWords: 250,
     recommendedMinutes: 40,
-    scaffold: TASK2_SCAFFOLD,
+    scaffold: scaffoldFor('task2', 'advantages'),
     sampleBand7:
-      'In recent years, an increasing proportion of patients have turned to alternative therapies—such as herbal remedies and acupuncture—rather than consulting conventional doctors. Although complementary practices can support mild symptom relief, relying on them as a replacement for clinical care is largely a negative development.\n\nAdmittedly, certain alternative approaches offer genuine benefits when used sensibly. Practices like acupuncture, yoga, and herbal teas often help patients manage chronic stress, minor aches, or sleep problems with fewer chemical side effects than prescription drugs. Moreover, holistic practitioners typically spend more time listening to patients, which can foster emotional reassurance.\n\nNevertheless, substituting unproven treatments for evidence-based medicine poses serious health risks. Modern diagnostic tools—including blood tests and imaging scans—allow physicians to detect life-threatening illnesses such as cancer or heart disease at an early stage. Delaying standard medical care while relying solely on alternative remedies can allow treatable conditions to worsen irreversibly. Furthermore, many unregulated supplements lack clinical safety testing and may interact dangerously with existing medications.\n\nIn conclusion, while complementary therapies have value alongside standard care, abandoning conventional doctors in favour of alternative treatments carries unacceptable medical risks and is therefore a negative trend.',
+      'In recent years, an increasing proportion of patients have turned to alternative therapies—such as herbal remedies and acupuncture—rather than consulting conventional doctors. Although complementary practices can support mild symptom relief, relying on them as a replacement for clinical care is largely a negative development.\n\nAdmittedly, certain alternative approaches offer genuine benefits when used sensibly. Practices like acupuncture, yoga, and herbal teas often help patients manage chronic stress, minor aches, or sleep problems with fewer chemical side effects than prescription drugs. Moreover, holistic practitioners typically spend more time listening to patients, which can foster emotional reassurance. For a patient whose own doctor has only ten minutes to spare, this personal attention can be very appealing, so it is easy to understand why such treatments are popular.\n\nNevertheless, substituting unproven treatments for evidence-based medicine poses serious health risks. Modern diagnostic tools—including blood tests and imaging scans—allow physicians to detect life-threatening illnesses such as cancer or heart disease at an early stage. Delaying standard medical care while relying solely on alternative remedies can allow treatable conditions to worsen irreversibly. Furthermore, many unregulated supplements lack clinical safety testing and may interact dangerously with existing medications. There is a financial risk as well: desperate patients may spend their savings on products which promise a cure but have no proven effect. If more and more people follow this path, preventable diseases could become common again, placing an even heavier burden on public hospitals.\n\nIn conclusion, while complementary therapies have value alongside standard care, abandoning conventional doctors in favour of alternative treatments carries unacceptable medical risks and is therefore a negative trend.',
     keyVocab: [
       { word: 'evidence-based medicine', pos: 'n.phr', vi: 'clinical treatments backed by rigorous scientific research', context: 'Patients should not replace evidence-based medicine with unproven remedies.' },
       { word: 'life-threatening illness', pos: 'n.phr', vi: 'a serious disease that can be fatal if untreated', context: 'Early scans help doctors detect life-threatening illnesses.' },
@@ -480,6 +422,7 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
   },
   {
     id: 'w-prob-01',
+    mockSet: 1,
     task: 'task2',
     category: 'problem_solution',
     categoryLabel: 'Causes & Solutions',
@@ -488,9 +431,9 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
       'In many cities, traffic congestion and air pollution are growing worse.\n\nWhat are the main causes of these problems, and what measures can governments and individuals take to tackle them?',
     minWords: 250,
     recommendedMinutes: 40,
-    scaffold: TASK2_SCAFFOLD,
+    scaffold: scaffoldFor('task2', 'problem_solution'),
     sampleBand7:
-      'Worsening traffic congestion and urban air pollution have become urgent challenges in major cities worldwide. These issues stem largely from rising private vehicle ownership and inadequate public transit, and addressing them requires coordinated government investment alongside shifts in commuter habits.\n\nTwo primary causes drive urban gridlock and poor air quality. First, rapid urbanization and rising disposable incomes have enabled more residents to purchase private cars and motorbikes, saturating roads built decades ago. Second, when bus and metro networks are unreliable, overcrowded, or poorly connected to suburbs, citizens feel compelled to commute by private transport, releasing huge volumes of exhaust fumes daily.\n\nTackling these problems demands action from both authorities and individuals. Governments should prioritize expanding clean, punctual public transport—such as electric buses and underground lines—while introducing congestion charges or low-emission zones in city centres to discourage unnecessary driving. On an individual level, commuters can carpool with colleagues, cycle for short trips, or work remotely where possible to reduce peak-hour traffic.\n\nIn conclusion, urban congestion and pollution are fuelled by car dependency and weak transit infrastructure. Only through improved public transport policies and responsible daily travel choices can cities restore cleaner air and smoother mobility.',
+      'Worsening traffic congestion and urban air pollution have become urgent challenges in major cities worldwide. These issues stem largely from rising private vehicle ownership and inadequate public transit, and addressing them requires coordinated government investment alongside shifts in commuter habits.\n\nTwo primary causes drive urban gridlock and poor air quality. First, rapid urbanization and rising disposable incomes have enabled more residents to purchase private cars and motorbikes, saturating roads built decades ago. Second, when bus and metro networks are unreliable, overcrowded, or poorly connected to suburbs, citizens feel compelled to commute by private transport, releasing huge volumes of exhaust fumes daily. City planning makes matters worse, since homes are often built far away from offices, schools and shops, so that even simple errands require a vehicle.\n\nTackling these problems demands action from both authorities and individuals. Governments should prioritize expanding clean, punctual public transport—such as electric buses and underground lines—while introducing congestion charges or low-emission zones in city centres to discourage unnecessary driving. On an individual level, commuters can carpool with colleagues, cycle for short trips, or work remotely where possible to reduce peak-hour traffic. Employers could support these efforts by allowing flexible starting times, so that not everyone has to travel at eight o’clock in the morning. None of these steps would be enough alone, but together they would take a significant number of vehicles off the road.\n\nIn conclusion, urban congestion and pollution are fuelled by car dependency and weak transit infrastructure. Only through improved public transport policies and responsible daily travel choices can cities restore cleaner air and smoother mobility.',
     keyVocab: [
       { word: 'private vehicle ownership', pos: 'n.phr', vi: 'rate of residents owning personal cars or motorbikes', context: 'Rising private vehicle ownership overwhelms narrow city streets.' },
       { word: 'inadequate public transit', pos: 'n.phr', vi: 'insufficient or unreliable bus and rail services', context: 'Inadequate public transit forces commuters to rely on cars.' },
@@ -500,6 +443,7 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
   },
   {
     id: 'w-twopart-01',
+    mockSet: 2,
     task: 'task2',
     category: 'two_part',
     categoryLabel: 'Two-Part Question',
@@ -508,9 +452,9 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
       'In many countries today, people buy more household goods and clothes than ever before.\n\nWhy is this happening? Does it make people’s lives happier?',
     minWords: 250,
     recommendedMinutes: 40,
-    scaffold: TASK2_SCAFFOLD,
+    scaffold: scaffoldFor('task2', 'two_part'),
     sampleBand7:
-      'Modern consumers purchase far more clothing and household items than previous generations. This surge in consumption is fuelled by fast-fashion pricing and targeted digital marketing, yet beyond meeting basic comfort, it rarely delivers lasting happiness.\n\nAggressive marketing and falling production costs largely explain why people buy so much. Globalized supply chains allow retailers to sell trendy garments and gadgets at remarkably low prices, encouraging impulsive replacement rather than repair. Simultaneously, social media influencers and personalized advertisements constantly expose shoppers to curated lifestyles, manufacturing artificial desires for the newest products.\n\nWhile owning practical appliances saves household time and improves physical comfort, excessive shopping fails to generate genuine wellbeing. Psychologists note that the excitement of acquiring a new item fades quickly—a phenomenon known as hedonic adaptation—leaving consumers craving the next purchase. Worse still, chasing material status often pushes households into debt and creates clutter and environmental guilt, which undermines overall life satisfaction.\n\nIn conclusion, cheap mass production and persuasive digital advertising drive record levels of consumption. Although essential goods improve convenience, perpetual shopping offers only fleeting pleasure rather than true happiness.',
+      'Modern consumers purchase far more clothing and household items than previous generations. This surge in consumption is fuelled by fast-fashion pricing and targeted digital marketing, yet beyond meeting basic comfort, it rarely delivers lasting happiness.\n\nAggressive marketing and falling production costs largely explain why people buy so much. Globalized supply chains allow retailers to sell trendy garments and gadgets at remarkably low prices, encouraging impulsive replacement rather than repair. Simultaneously, social media influencers and personalized advertisements constantly expose shoppers to curated lifestyles, manufacturing artificial desires for the newest products. Online shops have removed the last obstacle, because a purchase that once required a trip into town now takes a few seconds on a phone, often with free delivery and free returns.\n\nWhile owning practical appliances saves household time and improves physical comfort, excessive shopping fails to generate genuine wellbeing. Psychologists note that the excitement of acquiring a new item fades quickly—a phenomenon known as hedonic adaptation—leaving consumers craving the next purchase. Worse still, chasing material status often pushes households into debt and creates clutter and environmental guilt, which undermines overall life satisfaction. By contrast, money spent on time with friends, travel or learning a skill tends to create memories that last much longer than the pleasure of a new jacket. This suggests that it is not the amount people buy that matters, but what they choose to spend their money on.\n\nIn conclusion, cheap mass production and persuasive digital advertising drive record levels of consumption. Although essential goods improve convenience, perpetual shopping offers only fleeting pleasure rather than true happiness.',
     keyVocab: [
       { word: 'impulsive purchase', pos: 'n.phr', vi: 'buying something spontaneously without planning', context: 'Flash sales encourage impulsive purchases online.' },
       { word: 'fleeting pleasure', pos: 'n.phr', vi: 'brief enjoyment that quickly fades away', context: 'Material possessions bring only fleeting pleasure.' },
@@ -519,6 +463,9 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
     ],
   },
 ];
+
+/** Đề mới xếp sau: gợi ý bài tiếp theo đi theo thứ tự này. */
+export const WRITING_PROMPTS: WritingPrompt[] = [...BASE_PROMPTS, ...ORIGINAL_PROMPTS];
 
 export function findWritingPrompt(id: string): WritingPrompt | undefined {
   return WRITING_PROMPTS.find(p => p.id === id);

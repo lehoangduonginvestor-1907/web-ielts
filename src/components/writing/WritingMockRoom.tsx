@@ -7,8 +7,9 @@ import { ArrowLeft, ArrowRight, Clock, FileText, PenTool, X, ZoomIn } from 'luci
 import type { WritingAttempt, WritingMockDraft, WritingTaskType } from '@/lib/types';
 import { deleteWritingDraft, logSeconds, recordWritingAttempt, saveWritingDraft, useStore } from '@/lib/store';
 import { WRITING_PROMPTS, findWritingPrompt } from '@/lib/writingPrompts';
-import { MOCK_DRAFT_KEY, MOCK_SECONDS, MOCK_T1_HINT_SECONDS, mockAttempts, mockPairs, mockWritingBand } from '@/lib/writingMock';
+import { MOCK_DRAFT_KEY, MOCK_SECONDS, MOCK_T1_HINT_SECONDS, mockAttempts, mockPairs, mockWritingBand, suggestPair } from '@/lib/writingMock';
 import { fmtBand } from '@/lib/band';
+import { useStudyTimer } from '@/lib/hooks';
 import { fmtClock, fmtDuration } from '@/lib/dates';
 import { MascotLoading, SealMascot } from '../Mascots';
 
@@ -39,11 +40,10 @@ export default function WritingMockRoom({ mockId }: { mockId?: string }) {
     }
   }
 
-  // Chọn đề: mặc định cặp Cambridge đầu tiên chưa làm thi 60 phút
+  // Chọn đề: mặc định cặp đầu tiên chưa viết đề nào trong đó
   const [t1, setT1] = useState<string | null>(null);
   const [t2, setT2] = useState<string | null>(null);
-  const usedPairs = new Set((store?.writingAttempts ?? []).filter(a => a.mockId).map(a => a.promptId));
-  const fallbackPair = pairs.find(p => !usedPairs.has(p.t1) && !usedPairs.has(p.t2)) ?? pairs[0];
+  const fallbackPair = suggestPair(pairs, store?.writingAttempts ?? []);
   const t1Id = t1 ?? fallbackPair?.t1 ?? t1Options[0]?.id;
   const t2Id = t2 ?? fallbackPair?.t2 ?? t2Options[0]?.id;
 
@@ -75,10 +75,9 @@ export default function WritingMockRoom({ mockId }: { mockId?: string }) {
 
   // Đồng hồ chung; thời gian từng Task tính theo tab đang mở.
   // Máy ngủ / tab bị treo lâu: thi có giờ thì hạn chót vẫn tính theo giờ thật nhưng không quá 60 phút,
-  // đếm lên (không giới hạn) thì bỏ qua khoảng vắng; phút học ghi tối đa 2 phút cho mỗi lần nhảy.
+  // đếm lên (không giới hạn) thì bỏ qua khoảng vắng. Phút học trong ngày đếm riêng (useStudyTimer bên dưới).
   useEffect(() => {
     if (phase !== 'writing') return;
-    let unlogged = 0;
     let acc = seconds;
     let wall = Date.now();
     const id = setInterval(() => {
@@ -90,18 +89,11 @@ export default function WritingMockRoom({ mockId }: { mockId?: string }) {
       acc += step;
       setSeconds(acc);
       if (step) setSplit(s => (tabRef.current === 'task1' ? { ...s, s1: s.s1 + step } : { ...s, s2: s.s2 + step }));
-      unlogged += Math.min(step, 120);
-      if (unlogged >= 30) {
-        logSeconds(unlogged);
-        unlogged = 0;
-      }
     }, 1000);
-    return () => {
-      clearInterval(id);
-      if (unlogged > 0) logSeconds(unlogged);
-    };
+    return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
+  useStudyTimer(phase === 'writing', logSeconds);
 
   // Lưu nháp: sau 0,6 giây ngừng gõ, và ngay khi rời trang / chuyển tab trình duyệt
   const latestDraft = useRef<(() => void) | null>(null);
